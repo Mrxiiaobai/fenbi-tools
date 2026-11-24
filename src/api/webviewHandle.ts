@@ -80,6 +80,8 @@ import {
 } from "../utils/service";
 import { getFenbiHlsPlayerUrl, getFenbiHlsProxyUrl } from "../utils/hlsProxy";
 import { webview } from "../utils/webview";
+import { getShenlunCatalog, getShenlunPaper } from "../utils/shenlunPapers";
+import type { ShenlunPaperRequest } from "../shared/types";
 
 const POLICE_ACADEMY_QUIZ_ID = 1231;
 
@@ -179,6 +181,8 @@ interface SydwmsInterviewPostData {
 type QuestionLoadMode = "normal" | "quick" | "smart" | "real";
 
 interface PaperCatalogPostData {
+  requestId?: string;
+  examCatId?: string;
   category?: string;
   page?: number;
   pageSize?: number;
@@ -669,12 +673,12 @@ export default class WebviewHandle {
       case "getErrorPracticeQuestion":
         await this.getErrorPracticeQuestion(
           (postData || {}) as ErrorPracticePostData,
+          command === "getCollectionPracticeQuestion",
         );
         return;
       case "getErrorPracticeSolution":
         await this.getErrorPracticeSolution(
           (postData || {}) as ErrorPracticePostData,
-          command === "getCollectionPracticeQuestion",
         );
         return;
       case "removeErrorQuestions":
@@ -688,9 +692,23 @@ export default class WebviewHandle {
       case "getRealQuestion":
         await this.getRealQuestion((postData || {}) as QuestionPostData);
         return;
-      case "getPaperCatalog":
-        await this.getPaperCatalog((postData || {}) as PaperCatalogPostData);
+      case "getPaperCatalog": {
+        const params = (postData || {}) as PaperCatalogPostData;
+        try { await this.getPaperCatalog(params); } catch (error) {
+          webview.postMessage({ command: "paperCatalogError", data: { requestId: params.requestId, message: getErrorMessage(error) } });
+        }
         return;
+      }
+      case "getShenlunPaper": {
+        const params = postData as ShenlunPaperRequest;
+        try {
+          const paper = await getShenlunPaper(params);
+          webview.postMessage({ command: "shenlunPaper", data: { requestId: params.requestId, paper } });
+        } catch (error) {
+          webview.postMessage({ command: "shenlunPaper", data: { requestId: params.requestId, message: getErrorMessage(error) } });
+        }
+        return;
+      }
       case "getSolution":
         await this.getSolutions((postData || {}) as SubmitPostData);
         return;
@@ -1056,23 +1074,11 @@ export default class WebviewHandle {
     );
 
     if (!hasFenbiCookie()) {
-      webview.postMessage({
-        command: "paperCatalog",
-        data: {
-          labels: [],
-          papers: [],
-          page,
-          pageSize,
-          total: 0,
-          hasMore: false,
-        } as PaperCatalogPayload,
-      });
-      webview.postMessage({
-        command: "message",
-        data: {
-          message: "请先在 VS Code 设置中配置 fenbiTools.cookie",
-        },
-      });
+      throw new Error("请先在 VS Code 设置中配置 fenbiTools.cookie");
+    }
+    if (category === SELECTENUM.SHENLUN) {
+      const catalog = await getShenlunCatalog(page, pageSize, String(params.labelId || "0"), params.examCatId);
+      webview.postMessage({ command: "paperCatalog", data: { ...catalog, requestId: params.requestId } });
       return;
     }
 
@@ -1114,6 +1120,7 @@ export default class WebviewHandle {
       data: {
         labels,
         papers,
+        requestId: params.requestId,
         page,
         pageSize,
         total,

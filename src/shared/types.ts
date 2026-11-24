@@ -29,6 +29,7 @@ export interface UserAnswerRecord {
 export type UserAnswers = Record<string, UserAnswerRecord>;
 
 export interface StaticUrlData {
+  type?: number;
   urls?: string[];
 }
 
@@ -393,6 +394,7 @@ export interface HistoryResponse {
 
 export interface PaperLabel {
   id: number | string;
+  children?: PaperLabel[];
   name?: string;
   parentId?: number | string;
   count?: number;
@@ -400,6 +402,8 @@ export interface PaperLabel {
 }
 
 export interface PastPaper {
+  combineKey?: string;
+  encodeCheckInfo?: string;
   id?: number | string;
   paperId?: number | string;
   name?: string;
@@ -414,12 +418,27 @@ export interface PastPaper {
 }
 
 export interface PaperCatalogPayload {
+  requestId?: string;
+  examCatId?: string;
   labels: PaperLabel[];
   papers: PastPaper[];
   page: number;
   pageSize: number;
   total?: number;
   hasMore?: boolean;
+}
+
+export interface ShenlunPaperDocument {
+  materials?: MaterialData[];
+  solutions: Array<SolutionItem & { solutionAccessories?: Array<{ label?: string; content?: string }> }>;
+}
+
+export interface ShenlunPaperRequest {
+  requestId: string;
+  paperId: string;
+  key: string;
+  checkId: string;
+  examCatId?: string;
 }
 
 export interface FavoriteQuizResponseData {
