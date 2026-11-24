@@ -109,7 +109,7 @@ The extension requires users to:
 
 ## Development Notes
 
-- With every project change, add or update a concise Chinese entry under `未发布` in `CHANGELOG.md` in the same patch. Group related edits into one entry. When releasing, move those entries under the release version.
+- 每次更新 `CHANGELOG.md` 时，在顶部新增版本段：沿用上一版本的主版本号和次版本号，末位加 1（例如 `1.2.5` → `1.2.6`），并同步更新 `package.json` 的 `version`。同一次修改的相关变更用简短中文归入同一版本，不使用「未发布」占位。
 - TypeScript compilation uses `transpileOnly: true` in webpack for faster builds
 - The `src/views/` directory is excluded from main tsconfig.json compilation
 - Webview HTML is dynamically generated in `src/utils/func.ts` (`templateHtml` function)
