@@ -29,6 +29,7 @@ import {
   QuestionItem,
   QuestionPayload,
   SolutionItem,
+  SetQuestionCollection,
   SolutionPayload,
   SydwmsEpisodeItem,
   SydwmsEpisodeMediaItem,
@@ -42,14 +43,18 @@ import {
 } from "../shared/types";
 import {
   changeQuestionCount,
+  applyCollectionStates,
+  getCollectionStates,
+  setQuestionCollection,
   courseSetChange,
   getCourseSetFavoriteQuiz,
   getCache,
   getCategories,
   getCurrent,
-  getErrorKeypointTree,
+  getPracticeKeypointTree,
   getErrorQuestionIds,
-  getErrorSolutions,
+  getPracticeSolutions,
+  setProfileCollection,
   getExercisesId,
   getExercisesUrl,
   getHistory,
@@ -622,6 +627,17 @@ export default class WebviewHandle {
     const { postData, command = "" } = message || {};
 
     switch (command) {
+      case "setQuestionCollection": {
+        const params = postData as SetQuestionCollection;
+        try {
+          const setCollection = params.profileId ? setProfileCollection : setQuestionCollection;
+          await setCollection(params.questionKey, params.routecs, params.collected);
+          webview.postMessage({ command: "questionCollectionResult", data: params });
+        } catch (error) {
+          webview.postMessage({ command: "questionCollectionResult", data: { ...params, error: getErrorMessage(error) || "收藏操作失败" } });
+        }
+        return;
+      }
       case "sidebarShortcutContext": {
         const context = postData as { action?: string; available?: boolean } | undefined;
         const action = sidebarActions.find((name) => name === context?.action);
@@ -642,11 +658,14 @@ export default class WebviewHandle {
       case "changeCategory":
         await this.changeCategory((postData || {}) as ChangeCategoryPostData);
         return;
+      case "getCollectionTree":
       case "getErrorKeypointTree":
         await this.getErrorKeypointTree(
           (postData || {}) as ErrorKeypointTreePostData,
+          command === "getCollectionTree",
         );
         return;
+      case "getCollectionPracticeQuestion":
       case "getErrorPracticeQuestion":
         await this.getErrorPracticeQuestion(
           (postData || {}) as ErrorPracticePostData,
@@ -655,6 +674,7 @@ export default class WebviewHandle {
       case "getErrorPracticeSolution":
         await this.getErrorPracticeSolution(
           (postData || {}) as ErrorPracticePostData,
+          command === "getCollectionPracticeQuestion",
         );
         return;
       case "removeErrorQuestions":
@@ -816,18 +836,18 @@ export default class WebviewHandle {
     await courseSetChange({ category: config.courseSetPrefix });
   }
 
-  async getErrorKeypointTree(params: ErrorKeypointTreePostData) {
+  async getErrorKeypointTree(params: ErrorKeypointTreePostData, collection = false) {
     const category = params.category || SELECTENUM.XINGCE;
     const tree: ErrorKeypointTreeResponse =
-      await getErrorKeypointTree(category);
+      await getPracticeKeypointTree(category, collection ? "collects" : "errors");
 
     webview.postMessage({
-      command: "errorKeypointTree",
+      command: collection ? "collectionTree" : "errorKeypointTree",
       data: tree || [],
     });
   }
 
-  private async loadErrorPracticePage(params: ErrorPracticePostData) {
+  private async loadErrorPracticePage(params: ErrorPracticePostData, collection = false) {
     const category = params.category || SELECTENUM.XINGCE;
     const page = normalizeErrorPracticePage(params.page);
     const limit = normalizeErrorPracticeLimit(params.limit);
@@ -846,6 +866,7 @@ export default class WebviewHandle {
     }
 
     if (!questionIds.length) {
+      if (collection) throw new Error("当前页暂无收藏题目，请返回刷新目录");
       if (!params.categoryId) {
         throw new Error("缺少错题知识点 ID，无法开始练习");
       }
@@ -874,7 +895,7 @@ export default class WebviewHandle {
     }
 
     const payloads = await Promise.all(
-      chunkIds(questionIds).map((ids) => getErrorSolutions(category, ids)),
+      chunkIds(questionIds).map((ids) => getPracticeSolutions(category, ids, collection ? "collects" : "errors")),
     );
     const solutions = sortItemsByQuestionIds(
       payloads.reduce<SolutionItem[]>((items, payload) => {
@@ -883,6 +904,7 @@ export default class WebviewHandle {
       questionIds,
     );
     const rawMaterials = extractErrorMaterials(payloads);
+    if (collection && !solutions.length) throw new Error("未能获取收藏题目，请返回刷新目录");
     const seenMaterialContents = new Set<string>();
     const solutionsWithMaterialContent = solutions.map((sol) => {
       const materialIdx = sol.materialIndexes?.[0];
@@ -911,13 +933,16 @@ export default class WebviewHandle {
     };
   }
 
-  async getErrorPracticeQuestion(params: ErrorPracticePostData) {
+  async getErrorPracticeQuestion(params: ErrorPracticePostData, collection = false) {
     const { pagination, questionIds, solutions, materials } =
-      await this.loadErrorPracticePage(params);
+      await this.loadErrorPracticePage(params, collection);
+
+    if (collection) solutions.forEach(item => { item.collectionState = "collected"; });
 
     webview.postMessage({
-      command: "errorPracticeQuestion",
+      command: collection ? "collectionPracticeQuestion" : "errorPracticeQuestion",
       data: {
+        ...(collection ? { solutions } : {}),
         questions: solutions.map((item) => ({ ...stripSolution(item), userAnswer: undefined })),
         materials,
         questionCount: pagination.total || questionIds.length,
@@ -1214,7 +1239,11 @@ export default class WebviewHandle {
       throw new Error("获取试题地址失败");
     }
 
-    const questionResult = await getQuestion(category, staticUrl);
+    const [questionResult, collectionStates] = await Promise.all([
+      getQuestion(category, staticUrl),
+      getCollectionStates(exerciseResult.data?.switchVO, category),
+    ]);
+    applyCollectionStates(questionResult.questions, collectionStates);
     console.log(
       "🚀 ~ WebviewHandle ~ loadQuestion ~ questionResult:",
       questionResult,
@@ -1331,10 +1360,11 @@ export default class WebviewHandle {
       throw new Error("获取解析地址失败");
     }
 
-    const solutionRes: SolutionPayload = await getSolutionQuestion(
-      staticUrl,
-      category,
-    );
+    const [solutionRes, collectionStates] = await Promise.all([
+      getSolutionQuestion(staticUrl, category),
+      getCollectionStates(res.data?.switchVO, category),
+    ]);
+    applyCollectionStates(solutionRes.solutions, collectionStates);
 
     attachUserAnswers(solutionRes.solutions, res.data?.userAnswers);
     solutionRes.correctCount = getObjectiveResultStats(solutionRes.solutions).correctCount;

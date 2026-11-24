@@ -3,6 +3,7 @@ import { Button, Checkbox, Radio, RadioChangeEvent, Space } from "antd";
 import { TMaterials, TQuestionItem, TSolutionItem } from "../types";
 import { radioMap } from "../utils/constant";
 import { setImg } from "../utils/setImg";
+import { QuestionCollectionButton } from "./question-collection";
 import { useSetting } from "../components/hooks";
 import { normalizeChoice, parseChoiceIndexes } from "../../shared/answerChoice";
 
@@ -82,10 +83,10 @@ export const QuestionItem = (props: TQuestionItemProps) => {
               ></div>
             )}
             <div className="question-item">
-              <span>
-                {questionNumberOffset + index + 1}、
-                <span>{questionTypeText}</span>
-              </span>
+              <div className="question-heading">
+                <span>{questionNumberOffset + index + 1}、{questionTypeText}</span>
+                <QuestionCollectionButton question={ele} disabled={disabled} />
+              </div>
               <div
                 dangerouslySetInnerHTML={{
                   __html: setImg(ele.content),

@@ -10,6 +10,7 @@ import {
   ErrorKeypointTreeResponse,
   ErrorQuestionIdsResponse,
   ErrorSolutionsResponse,
+  ExerciseData,
   ExerciseKeyResponse,
   ExerciseResult,
   FavoriteQuizResponse,
@@ -19,6 +20,7 @@ import {
   PaperCatalogPayload,
   PaperLabel,
   QuestionCard,
+  QuestionItem,
   QuestionPayload,
   SolutionPayload,
   SydwmsEpisodeMetaPayload,
@@ -34,6 +36,48 @@ import ajax from "./request";
 const WEB_API_QUERY = "app=web&kav=100&av=121&hav=100&version=3.0.0.0";
 const CURRENT_WEB_API_QUERY = "app=web&kav=125&av=127&hav=125&version=3.0.0.0";
 const SYDWMS_API_QUERY = "kav=100&av=100&hav=100&app=web";
+
+const collectionUrl = (action: string, params: Record<string, string>) =>
+  `https://tiku.fenbi.com/combine/collect/${action}?${new URLSearchParams(params)}&${CURRENT_WEB_API_QUERY}`;
+
+interface CollectionResponse {
+  code: number;
+  msg?: string;
+  message?: string;
+  data?: { ids?: Array<string | number> };
+}
+
+const checkCollectionResponse = (response: CollectionResponse) => {
+  if (typeof response?.code !== "number" || response.code < 0) {
+    throw new Error(response?.msg || response?.message || "收藏接口返回异常，请重试");
+  }
+};
+
+export const getCollectionStates = async (settings: ExerciseData["switchVO"], routecs: string) => {
+  if (settings?.flags && !settings.flags.includes("collect")) return "unsupported" as const;
+  if (!settings?.requestKey) return undefined;
+  try {
+    const result = await ajax<CollectionResponse>("GET", collectionUrl("getCollect", { requestKey: settings.requestKey, routecs }));
+    checkCollectionResponse(result);
+    if (Array.isArray(result.data?.ids)) return new Set(result.data.ids.map(String));
+  } catch {
+    return undefined;
+  }
+};
+
+export const applyCollectionStates = (items: QuestionItem[] = [], states: Set<string> | "unsupported" | undefined) => {
+  if (states === undefined) return;
+  for (const item of items) {
+    item.collectionState = states === "unsupported" ? states : states.has(String(item.globalId)) ? "collected" : "notCollected";
+  }
+};
+
+export const setQuestionCollection = async (questionKey: string, routecs: string, collected: boolean) => {
+  if (!questionKey || !routecs || typeof collected !== "boolean") throw new Error("缺少题目收藏参数");
+  const url = collectionUrl(collected ? "collect" : "uncollect", { questionKey, routecs });
+  const result = await ajax<CollectionResponse>(collected ? "POST" : "DELETE", url, collected ? {} : undefined);
+  checkCollectionResponse(result);
+};
 
 export const getExercisesId = async (
   category: string = "xingce",
@@ -240,11 +284,13 @@ export const getCategories = async (category: string) => {
   return res;
 };
 
-export const getErrorKeypointTree = async (
+export const getPracticeKeypointTree = async (
   category: string = SELECTENUM.XINGCE,
+  source: "errors" | "collects" = "errors",
 ) => {
-  const url = `https://tiku.fenbi.com/api/${category}/errors/keypoint-tree?timeRange=0&order=desc&${CURRENT_WEB_API_QUERY}`;
+  const url = `https://tiku.fenbi.com/api/${category}/${source}/keypoint-tree?timeRange=0&order=desc&${CURRENT_WEB_API_QUERY}`;
   const res = await ajax<ErrorKeypointTreeResponse>("GET", url);
+  if (!Array.isArray(res)) throw new Error(source === "collects" ? "获取收藏目录失败" : "获取错题目录失败");
   return res;
 };
 
@@ -261,14 +307,22 @@ export const getErrorQuestionIds = async (
   return res;
 };
 
-export const getErrorSolutions = async (
+export const getPracticeSolutions = async (
   category: string = SELECTENUM.XINGCE,
   questionIds: Array<number | string>,
+  source: "errors" | "collects" = "errors",
 ) => {
-  const ids = questionIds.join(",");
-  const url = `https://tiku.fenbi.com/api/${category}/universal/auth/solutions?type=1&questionIds=${ids}&${CURRENT_WEB_API_QUERY}`;
+  const ids = questionIds.map(id => encodeURIComponent(String(id))).join(",");
+  const url = `https://tiku.fenbi.com/api/${category}/universal/auth/solutions?type=${source === "collects" ? 2 : 1}&questionIds=${ids}&${CURRENT_WEB_API_QUERY}`;
   const res = await ajax<ErrorSolutionsResponse>("GET", url);
   return res;
+};
+
+export const setProfileCollection = async (id: string, category: string, collected: boolean) => {
+  if (!/^\d+$/.test(id)) throw new Error("缺少收藏题目 ID");
+  const url = `https://tiku.fenbi.com/api/${encodeURIComponent(category)}/collects/${id}?${CURRENT_WEB_API_QUERY}`;
+  const result = await ajax<CollectionResponse | string | null>(collected ? "POST" : "DELETE", url);
+  if (result && typeof result === "object") checkCollectionResponse(result);
 };
 
 export const removeErrorQuestion = async (

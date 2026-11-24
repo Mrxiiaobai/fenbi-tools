@@ -2,6 +2,7 @@ import * as React from "react";
 import { Button, Input } from "antd";
 import { TMaterials, TQuestionItem, TSolutionItem } from "../types";
 import { radioMap } from "../utils/constant";
+import { QuestionCollectionButton } from "./question-collection";
 
 type ShenlunRenderItem = TQuestionItem | TSolutionItem;
 
@@ -35,7 +36,10 @@ export const ShenlunItem = (props: TShenlunItemProps) => {
       {data.map((ele: ShenlunRenderItem, index: number) => {
         return (
           <div className="question-item" key={ele.globalId || ele.id || index}>
-            <span>{index + 1}、</span>
+            <div className="question-heading">
+              <span>{index + 1}、</span>
+              <QuestionCollectionButton question={ele} disabled={disabled} />
+            </div>
             <span
               dangerouslySetInnerHTML={{
                 __html: ele.content,

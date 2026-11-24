@@ -96,7 +96,7 @@ const ajax = <TResponse = unknown>(
       reject(requestError);
     });
 
-    if (methods === "POST" || methods === "PUT") {
+    if ((methods === "POST" || methods === "PUT") && params !== undefined) {
       const body = JSON.stringify(params);
       req.setHeader("Content-Length", Buffer.byteLength(body));
       req.write(body);

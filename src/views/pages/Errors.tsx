@@ -44,7 +44,7 @@ const getNodeQuestionCount = (node: ErrorKeypointNode) => {
 };
 
 const getNodeCategoryId = (node: ErrorKeypointNode) => {
-  return node.categoryId || node.keypointId || node.id;
+  return node.categoryId ?? node.keypointId ?? node.id;
 };
 
 const toTreeData = (
@@ -94,11 +94,13 @@ const getTotalQuestionCount = (nodes: ErrorKeypointNode[] = []) => {
   return nodes.reduce((total, node) => total + getNodeQuestionCount(node), 0);
 };
 
-export const Errors = () => {
+export const Errors = ({ collection = false }: { collection?: boolean }) => {
+  const title = collection ? "我的收藏" : "我的错题";
   const [messageApi, messageHolder] = message.useMessage();
   const [loading, setLoading] = React.useState(true);
   const [treeData, setTreeData] = React.useState<ErrorTreeNode[]>([]);
   const [questionCount, setQuestionCount] = React.useState(0);
+  const [loadError, setLoadError] = React.useState("");
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -113,50 +115,54 @@ export const Errors = () => {
 
       const categoryId = getNodeCategoryId(node);
 
-      if (!categoryId || !total) {
-        messageApi.info("当前知识点暂无可练习错题");
+      if (categoryId == null || !total) {
+        messageApi.info("当前知识点暂无可练习题目");
         return;
       }
 
-      navigate("/errors-detail", {
+      navigate(collection ? "/collections-detail" : "/errors-detail", {
         state: {
           category,
           categoryId,
           errorTotal: total,
           errorPageSize: 10,
           fallbackQuestionIds: collectQuestionIds([node]),
-          title: node.name || "我的错题",
+          title: node.name || title,
         },
       });
     },
-    [category, messageApi, navigate],
+    [category, collection, title, messageApi, navigate],
   );
 
-  React.useEffect(() => {
+  const loadTree = React.useCallback(() => {
+    setLoadError("");
+    setLoading(true);
     vscode.postMessage({
-      command: "getErrorKeypointTree",
+      command: collection ? "getCollectionTree" : "getErrorKeypointTree",
       postData: {
         category,
       },
     });
-  }, [category]);
+  }, [category, collection]);
+
+  React.useEffect(loadTree, [loadTree]);
 
   useVscodeMessage(
     React.useCallback(
       (event) => {
         if (event.command === "message") {
           setLoading(false);
-          messageApi.info((event.data as { message?: string })?.message || "");
+          setLoadError((event.data as { message?: string })?.message || "加载失败");
         }
 
-        if (event.command === "errorKeypointTree") {
+        if (event.command === (collection ? "collectionTree" : "errorKeypointTree")) {
           const data = (event.data as ErrorKeypointNode[]) || [];
           setTreeData(toTreeData(data, startPractice));
           setQuestionCount(getTotalQuestionCount(data));
           setLoading(false);
         }
       },
-      [messageApi, startPractice],
+      [collection, startPractice],
     ),
   );
 
@@ -181,21 +187,21 @@ export const Errors = () => {
             className="error-question-header"
           >
             <div>
-              <div className="error-question-title">我的错题</div>
+              <div className="error-question-title">{title}</div>
               <div className="error-question-subtitle">
                 按知识点归类，共 {questionCount} 题
               </div>
             </div>
           </Flex>
 
-          {treeData.length > 0 && (
+          {!loadError && questionCount > 0 && (
             <div className="error-tree-container">
               <CustomTree treeData={treeData} />
             </div>
           )}
 
-          {!treeData.length && !loading ? (
-            <Empty description="暂无错题" />
+          {loadError ? <Empty description={loadError}><Button onClick={loadTree}>重试</Button></Empty> : !questionCount && !loading ? (
+            <Empty description={collection ? "暂无收藏" : "暂无错题"} />
           ) : null}
         </div>
       </Spin>

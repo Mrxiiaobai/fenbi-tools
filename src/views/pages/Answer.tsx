@@ -8,6 +8,7 @@ import {
   TSolutionItem,
 } from "../types";
 import { QuestionItem } from "../components/question-item";
+import { QuestionCollections } from "../components/question-collection";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useSetting } from "../components/hooks";
 
@@ -121,7 +122,7 @@ export const Answer = () => {
   const materials = solutionData?.materials || questionData?.materials || [];
 
   useVscodeMessage((message) => {
-    setLoading(false);
+    if (["getQuestion", "solution", "message"].includes(message.command)) setLoading(false);
 
     if (message.command === "getQuestion") {
       const data = message.data as TQuestionData;
@@ -162,7 +163,7 @@ export const Answer = () => {
 
           <div style={{ height: "10px" }}></div>
 
-          <div>
+          <QuestionCollections category={setting.categoryId}>
             {list.map((item: TSolutionItem[], index: number) => {
               if (isEssayCategory(setting.categoryId)) {
                 return (
@@ -185,7 +186,7 @@ export const Answer = () => {
                 />
               );
             })}
-          </div>
+          </QuestionCollections>
         </div>
       </Spin>
 

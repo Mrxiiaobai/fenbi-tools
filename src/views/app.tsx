@@ -37,6 +37,8 @@ export const App = () => {
               <Route path="/answer" element={<Answer />} />
               <Route path="/errors" element={<Errors />} />
               <Route path="/errors-detail" element={<ErrorsDetail />} />
+              <Route path="/collections" element={<Errors collection />} />
+              <Route path="/collections-detail" element={<ErrorsDetail collection />} />
               <Route path="/papers" element={<Papers />} />
               <Route path="/leaderboard" element={<Leaderboard />} />
               {/* <Route path="*" element={<NotFound />} /> */}

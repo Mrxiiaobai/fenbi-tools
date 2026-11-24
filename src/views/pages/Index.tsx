@@ -628,6 +628,7 @@ export const Home = () => {
             <Flex
               justify="flex-start"
               align="center"
+              wrap="wrap"
               gap={8}
               style={{ margin: "0 10px 10px" }}
             >
@@ -643,13 +644,18 @@ export const Home = () => {
               {canShowSmartPaper(currentCategory) && (
                 <>
                   {canShowErrors(currentCategory) && (
-                    <Button
-                      type="link"
-                      style={{ borderColor: "var(--button-border-color)" }}
-                      onClick={goErrors}
-                    >
-                      我的错题
-                    </Button>
+                    <>
+                      <Button type="link" style={{ borderColor: "var(--button-border-color)" }} onClick={goErrors}>
+                        我的错题
+                      </Button>
+                      <Button
+                        type="link"
+                        style={{ borderColor: "var(--button-border-color)" }}
+                        onClick={() => navigate("/collections", { state: { category: currentCategory } })}
+                      >
+                        我的收藏
+                      </Button>
+                    </>
                   )}
                   <Button
                     type="link"

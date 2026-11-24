@@ -8,12 +8,12 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { groupByMaterialIndexesTo2DArray } from "../utils/analyze";
 import {
   TMaterials,
-  TQuestionData,
   TQuestionItem,
   TSolutionData,
   TSolutionItem,
 } from "../types";
 import { QuestionItem } from "../components/question-item";
+import { QuestionCollections } from "../components/question-collection";
 import CanvasDrawing from "../components/canvas-drawing";
 import { getVscodeApi } from "../utils/vscodeApi";
 import { SELECTENUM } from "../utils/constant";
@@ -49,13 +49,13 @@ const buildGroupMaterials = (
   });
 };
 
-export const ErrorsDetail = () => {
+export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) => {
   const [modal, contextHolder] = Modal.useModal();
   const [loading, setLoading] = React.useState(true);
   const [viewMode, setViewMode] = React.useState<"question" | "solution">(
     "question",
   );
-  const [questionData, setQuestionData] = React.useState<TQuestionData>();
+  const [questionData, setQuestionData] = React.useState<TSolutionData>();
   const [solutionData, setSolutionData] = React.useState<TSolutionData>();
   const [currentPage, setCurrentPage] = React.useState(1);
   const [currentQuestionIds, setCurrentQuestionIds] = React.useState<
@@ -73,16 +73,16 @@ export const ErrorsDetail = () => {
     categoryId,
     errorTotal = 0,
     errorPageSize = ERROR_PAGE_SIZE,
-    fallbackQuestionIds = [],
-    title = "我的错题",
+    fallbackQuestionIds,
+    title = collection ? "我的收藏" : "我的错题",
   } = (location.state || {}) as ErrorsDetailLocationState;
   const [total, setTotal] = React.useState(errorTotal);
 
   const loadPage = React.useCallback(
     (page: number) => {
-      if (!categoryId) {
+      if (categoryId == null) {
         setLoading(false);
-        modal.error({ title: "提示", content: "缺少错题知识点 ID" });
+        modal.error({ title: "提示", content: "缺少知识点 ID" });
         return;
       }
 
@@ -92,7 +92,7 @@ export const ErrorsDetail = () => {
       setSolutionData(undefined);
       setCurrentPage(page);
       vscode.postMessage({
-        command: "getErrorPracticeQuestion",
+        command: collection ? "getCollectionPracticeQuestion" : "getErrorPracticeQuestion",
         postData: {
           category,
           categoryId,
@@ -103,7 +103,7 @@ export const ErrorsDetail = () => {
         },
       });
     },
-    [category, categoryId, errorPageSize, fallbackQuestionIds, modal, total],
+    [category, categoryId, collection, errorPageSize, fallbackQuestionIds, modal, total],
   );
 
   React.useEffect(() => {
@@ -186,6 +186,10 @@ export const ErrorsDetail = () => {
     modal.confirm({
       title: "确认提交",
       onOk: () => {
+        if (collection) {
+          if (questionData?.solutions) showSolution({ ...questionData, leaderboardCompletedAt: new Date().toISOString() });
+          return;
+        }
         studyTimer.destroy();
         pausedAtRef.current = null;
         setIsPaused(false);
@@ -208,7 +212,8 @@ export const ErrorsDetail = () => {
   };
 
   useVscodeMessage((message) => {
-    setLoading(false);
+    const questionCommand = collection ? "collectionPracticeQuestion" : "errorPracticeQuestion";
+    if ([questionCommand, "message"].includes(message.command) || (!collection && message.command === "errorPracticeSolution")) setLoading(false);
 
     if (message.command === "message") {
       if (modalIs) return;
@@ -222,8 +227,8 @@ export const ErrorsDetail = () => {
       modalIs = true;
     }
 
-    if (message.command === "errorPracticeQuestion") {
-      const data = message.data as TQuestionData;
+    if (message.command === questionCommand) {
+      const data = message.data as TSolutionData;
       const pagination = data.errorPagination || {};
       setQuestionData(data);
       setSolutionData(undefined);
@@ -235,19 +240,19 @@ export const ErrorsDetail = () => {
       studyTimer.start();
     }
 
-    if (message.command === "errorPracticeSolution") {
-      const data = message.data as TSolutionData;
-      const userAnswerMap = new Map(
-        (questionData?.questions || []).map((item) => {
-          return [getQuestionKey(item), item.userAnswer];
-        }),
-      );
-      const solutionsWithUserAnswers = (data.solutions || []).map((item) => {
-        const userAnswer = userAnswerMap.get(getQuestionKey(item));
-        return { ...item, userAnswer };
-      });
-      const { correctCount } = getObjectiveResultStats(solutionsWithUserAnswers);
+    if (!collection && message.command === "errorPracticeSolution") showSolution(message.data as TSolutionData);
+  });
 
+  function showSolution(data: TSolutionData) {
+    const userAnswerMap = new Map(
+      (questionData?.questions || []).map((item) => [getQuestionKey(item), item.userAnswer]),
+    );
+    const solutionsWithUserAnswers = (data.solutions || []).map((item) => ({
+      ...item, userAnswer: userAnswerMap.get(getQuestionKey(item)),
+    }));
+    const { correctCount } = getObjectiveResultStats(solutionsWithUserAnswers);
+
+    if (!collection) {
       const correctQuestionIds = solutionsWithUserAnswers
         .filter((item) => getObjectiveResultStats([item]).correctCount === 1)
         .map((item) => getQuestionKey(item))
@@ -263,18 +268,18 @@ export const ErrorsDetail = () => {
         });
       }
 
-      studyTimer.destroy();
-      pausedAtRef.current = null;
-      setIsPaused(false);
-      setViewMode("solution");
-      setSolutionData({
-        ...data,
-        solutions: solutionsWithUserAnswers,
-        correctCount,
-        questionCount: solutionsWithUserAnswers.length,
-      });
     }
-  });
+    studyTimer.destroy();
+    pausedAtRef.current = null;
+    setIsPaused(false);
+    setViewMode("solution");
+    setSolutionData({
+      ...data,
+      solutions: solutionsWithUserAnswers,
+      correctCount,
+      questionCount: solutionsWithUserAnswers.length,
+    });
+  }
 
   const questions = groupByMaterialIndexesTo2DArray(
     questionData?.questions || [],
@@ -327,7 +332,7 @@ export const ErrorsDetail = () => {
 
           <div style={{ height: "10px" }}></div>
 
-          <div>
+          <QuestionCollections category={category} profileIds={collection}>
             {list.map((item, index) => {
               const groupMaterials = buildGroupMaterials(item);
               return (
@@ -342,7 +347,7 @@ export const ErrorsDetail = () => {
                 />
               );
             })}
-          </div>
+          </QuestionCollections>
 
           {viewMode === "question" && (
             <Button

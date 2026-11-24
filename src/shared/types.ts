@@ -34,6 +34,7 @@ export interface StaticUrlData {
 
 export interface ExerciseData {
   staticUrl?: StaticUrlData;
+  switchVO?: { flags?: string[]; requestKey?: string };
   userAnswers?: UserAnswers;
   ancientExerciseId?: {
     id?: number;
@@ -96,6 +97,8 @@ export interface QuestionAccessory {
 export interface QuestionItem {
   id?: number;
   globalId?: string | number;
+  tikuPrefix?: string;
+  collectionState?: "collected" | "notCollected" | "unsupported";
   content?: string;
   material?: number[] | null;
   type?: number;
@@ -114,6 +117,18 @@ export interface QuestionItem {
 export interface SolutionKeypoint {
   id: number;
   name: string;
+}
+
+export interface SetQuestionCollection {
+  profileId?: boolean;
+  questionKey: string;
+  routecs: string;
+  collected: boolean;
+  requestId: string;
+}
+
+export interface QuestionCollectionResult extends SetQuestionCollection {
+  error?: string;
 }
 
 export interface SolutionItem extends QuestionItem {
