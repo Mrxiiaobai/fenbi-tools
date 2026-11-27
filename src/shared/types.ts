@@ -37,6 +37,10 @@ export interface ExerciseData {
   staticUrl?: StaticUrlData;
   switchVO?: { flags?: string[]; requestKey?: string };
   userAnswers?: UserAnswers;
+  elapsedTime?: number;
+  sheet?: {
+    difficulty?: number;
+  };
   ancientExerciseId?: {
     id?: number;
   };
@@ -49,10 +53,38 @@ export interface ExerciseResult {
   data?: ExerciseData;
 }
 
+export interface ExerciseReportCourseStat {
+  elapseTime?: number;
+}
+
+export interface ExerciseReportCourse {
+  courseStat?: ExerciseReportCourseStat;
+}
+
+export interface ExerciseReportSubReport {
+  type?: number;
+  difficulty?: number;
+  courseReports?: ExerciseReportCourse[];
+}
+
+export interface ExerciseReportData {
+  subReports?: ExerciseReportSubReport[];
+}
+
+export interface ExerciseReportResponse {
+  code?: number;
+  msg?: string;
+  message?: string;
+  data?: ExerciseReportData;
+}
+
 export interface ExerciseKeyResponse {
   code?: number;
   message?: string;
   key?: string;
+  sheet?: {
+    difficulty?: number;
+  };
 }
 
 export interface UserQuestionInfoData {
@@ -148,6 +180,7 @@ export interface QuestionPayload {
   exerciseId?: number;
   combineKey?: string;
   combinKey?: string;
+  difficulty?: number;
   questions?: QuestionItem[];
   materials?: Array<MaterialData | null>;
   questionCount?: number;
@@ -158,6 +191,7 @@ export interface QuestionPayload {
 export interface SolutionPayload extends QuestionPayload {
   solutions?: SolutionItem[];
   correctCount?: number;
+  totalTime?: number;
   leaderboardCompletedAt?: string;
 }
 

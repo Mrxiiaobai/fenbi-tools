@@ -204,6 +204,7 @@ export const Detail = () => {
     modal.confirm({
       title: "确认提交",
       onOk: () => {
+        const totalTime = studyTimer.getElapsedSeconds();
         studyTimer.destroy();
         pausedAtRef.current = null;
         setIsPaused(false);
@@ -214,6 +215,8 @@ export const Detail = () => {
             startTime: startTime,
             combineKey: combineKey,
             category: setting.categoryId,
+            totalTime,
+            difficulty: questionData?.difficulty,
           },
         });
       },
@@ -306,9 +309,15 @@ export const Detail = () => {
             <div className="paper-answer-title">{paperTitle}</div>
           )}
           {page == 2 && (
-            <div>
+            <div className="answer-summary">
               答对题目数：{solutionData?.correctCount} /{" "}
-              {solutionData?.questionCount}{" "}
+              {solutionData?.questionCount}
+              {solutionData?.totalTime !== undefined && (
+                <span> · 总用时：{formatStudyTime(solutionData.totalTime)}</span>
+              )}
+              {solutionData?.difficulty !== undefined && (
+                <span> · 难度：{solutionData.difficulty}</span>
+              )}
             </div>
           )}
           {page === 2 && (

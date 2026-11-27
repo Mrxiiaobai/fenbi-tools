@@ -4,6 +4,7 @@ export interface StudyTimer {
   elapsedSeconds: number;
   isStarted: boolean;
   isRunning: boolean;
+  getElapsedSeconds: () => number;
   start: () => void;
   pause: () => void;
   resume: () => void;
@@ -53,6 +54,14 @@ export const useStudyTimer = (): StudyTimer => {
       activeStartedAtRef.current,
     );
     setElapsedSeconds(Math.floor(nextElapsedMs / 1000));
+  }, []);
+
+  const getElapsedSeconds = React.useCallback(() => {
+    const elapsedMs = getCurrentElapsedMs(
+      elapsedMsRef.current,
+      activeStartedAtRef.current,
+    );
+    return Math.floor(elapsedMs / 1000);
   }, []);
 
   const startInterval = React.useCallback(() => {
@@ -113,6 +122,7 @@ export const useStudyTimer = (): StudyTimer => {
     elapsedSeconds,
     isStarted,
     isRunning,
+    getElapsedSeconds,
     start,
     pause,
     resume,

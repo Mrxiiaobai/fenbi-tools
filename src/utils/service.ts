@@ -13,6 +13,7 @@ import {
   ExerciseData,
   ExerciseKeyResponse,
   ExerciseResult,
+  ExerciseReportResponse,
   FavoriteQuizResponse,
   FenbiUserInfoResponse,
   HistoryResponse,
@@ -383,6 +384,12 @@ export const getSydwmsNotes = async (
 export const getSolution = async (category = "xingce", combineKey: string) => {
   const url = `https://tiku.fenbi.com/combine/exercise/getSolution?format=html&key=${combineKey}&routecs=${category}&kav=121&av=121&hav=121&app=web`;
   const res = await ajax<ExerciseResult>("GET", url);
+  return res;
+};
+
+export const getExerciseReport = async (category = "xingce", combineKey: string) => {
+  const url = `https://tiku.fenbi.com/combine/exercise/getReport?format=html&key=${encodeURIComponent(combineKey)}&routecs=${category}&no_toast&${CURRENT_WEB_API_QUERY}`;
+  const res = await ajax<ExerciseReportResponse>("GET", url);
   return res;
 };
 

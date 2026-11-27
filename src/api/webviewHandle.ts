@@ -16,6 +16,7 @@ import {
   ErrorQuestionIdsResponse,
   ErrorPracticePagination,
   ErrorSolutionsResponse,
+  ExerciseReportResponse,
   ExerciseResult,
   FenbiAnswer,
   FavoriteQuizResponseData,
@@ -57,6 +58,7 @@ import {
   setProfileCollection,
   getExercisesId,
   getExercisesUrl,
+  getExerciseReport,
   getHistory,
   getQuestion,
   getPaperLabels,
@@ -113,6 +115,7 @@ interface ErrorPracticePostData {
   total?: number;
   leaderboardSubmissionId?: string;
   completedAt?: string;
+  totalTime?: number;
 }
 
 interface ErrorRemovePostData {
@@ -145,6 +148,8 @@ interface AnswerPostData {
 interface SubmitPostData {
   category?: string;
   combineKey?: string;
+  totalTime?: number;
+  difficulty?: number;
 }
 
 interface JumpPostData {
@@ -246,6 +251,31 @@ const normalizeAnswerTime = (params: AnswerPostData) => {
   }
 
   return Math.floor((Date.now() - (params.startTime || Date.now())) / 1000);
+};
+
+const normalizeTotalTime = (value?: number) => {
+  const totalTime = Number(value);
+  return Number.isFinite(totalTime) && totalTime >= 0
+    ? Math.floor(totalTime)
+    : undefined;
+};
+
+const getExerciseReportSummary = (report: ExerciseReportResponse) => {
+  const subReports = report.data?.subReports || [];
+  const scoreReport = subReports.find((item) => item.type === 0);
+  const courseReport = subReports.find((item) => item.type === 1);
+  const totalTime = courseReport
+    ? (courseReport.courseReports || []).reduce(
+        (total, item) => total + (Number(item.courseStat?.elapseTime) || 0),
+        0,
+      )
+    : undefined;
+  const difficulty = Number(scoreReport?.difficulty);
+
+  return {
+    totalTime,
+    difficulty: Number.isFinite(difficulty) ? difficulty : undefined,
+  };
 };
 
 const getAnswerQuestionId = (params: AnswerPostData) => {
@@ -981,6 +1011,7 @@ export default class WebviewHandle {
         materials,
         questionCount: pagination.total || questionIds.length,
         correctCount: 0,
+        totalTime: normalizeTotalTime(params.totalTime),
         errorPagination: pagination,
         leaderboardSubmissionId: params.leaderboardSubmissionId,
         leaderboardCompletedAt: params.completedAt,
@@ -1215,6 +1246,7 @@ export default class WebviewHandle {
   ) {
     const category = params.category || SELECTENUM.XINGCE;
     let combineKey = params.combineKey || "";
+    let difficulty: number | undefined;
 
     if (!combineKey) {
       const keyResult =
@@ -1226,6 +1258,10 @@ export default class WebviewHandle {
               ? await getRealExercisesId(category, params.paperId || "")
             : await getExercisesId(category, { keypointId: params.id });
       combineKey = keyResult.key || "";
+      const exerciseDifficulty = Number(keyResult.sheet?.difficulty);
+      if (Number.isFinite(exerciseDifficulty)) {
+        difficulty = exerciseDifficulty;
+      }
     }
 
     if (!combineKey) {
@@ -1267,6 +1303,11 @@ export default class WebviewHandle {
       exerciseId: exerciseResult.data?.ancientExerciseId?.id,
       combineKey,
       combinKey: combineKey,
+      difficulty:
+        difficulty ??
+        (Number.isFinite(Number(exerciseResult.data?.sheet?.difficulty))
+          ? Number(exerciseResult.data?.sheet?.difficulty)
+          : undefined),
     };
 
     webview.postMessage({
@@ -1335,6 +1376,15 @@ export default class WebviewHandle {
     }
 
     const solutionRes = await this.loadSolution(category, params.combineKey);
+    if (solutionRes.totalTime === undefined) {
+      solutionRes.totalTime = normalizeTotalTime(params.totalTime);
+    }
+    if (
+      solutionRes.difficulty === undefined &&
+      Number.isFinite(Number(params.difficulty))
+    ) {
+      solutionRes.difficulty = Number(params.difficulty);
+    }
     if (!isEssayCategory(category)) {
       solutionRes.leaderboardSubmissionId = this.registerLeaderboardSubmission(
         hashLeaderboardId(`${category}:${params.combineKey}`),
@@ -1367,15 +1417,22 @@ export default class WebviewHandle {
       throw new Error("获取解析地址失败");
     }
 
-    const [solutionRes, collectionStates] = await Promise.all([
+    const [solutionRes, collectionStates, report] = await Promise.all([
       getSolutionQuestion(staticUrl, category),
       getCollectionStates(res.data?.switchVO, category),
+      getExerciseReport(category, combineKey).catch(() => undefined),
     ]);
     applyCollectionStates(solutionRes.solutions, collectionStates);
 
     attachUserAnswers(solutionRes.solutions, res.data?.userAnswers);
     solutionRes.correctCount = getObjectiveResultStats(solutionRes.solutions).correctCount;
     solutionRes.questionCount = solutionRes.solutions?.length || 0;
+
+    if (report) {
+      const summary = getExerciseReportSummary(report);
+      solutionRes.totalTime = summary.totalTime;
+      solutionRes.difficulty = summary.difficulty;
+    }
 
     return solutionRes;
   }

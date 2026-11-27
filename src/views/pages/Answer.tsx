@@ -18,6 +18,7 @@ import { ShenlunItem } from "../components/shenlun-item";
 import "../style/detail.less";
 import { isEssayCategory } from "../utils/constant";
 import { useVscodeMessage } from "../hooks/useVscodeMessage";
+import { formatStudyTime } from "../hooks/useStudyTimer";
 
 const vscode = getVscodeApi();
 let modalIs = false;
@@ -156,9 +157,15 @@ export const Answer = () => {
 
             <Button onClick={onJump}>跳转粉笔网址</Button>
           </div>
-          <div>
+          <div className="answer-summary">
             答对题目数：{solutionData?.correctCount} /{" "}
-            {solutionData?.questionCount}{" "}
+            {solutionData?.questionCount}
+            {solutionData?.totalTime !== undefined && (
+              <span> · 总用时：{formatStudyTime(solutionData.totalTime)}</span>
+            )}
+            {solutionData?.difficulty !== undefined && (
+              <span> · 难度：{solutionData.difficulty}</span>
+            )}
           </div>
 
           <div style={{ height: "10px" }}></div>

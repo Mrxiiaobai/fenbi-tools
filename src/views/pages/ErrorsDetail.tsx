@@ -186,8 +186,15 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
     modal.confirm({
       title: "确认提交",
       onOk: () => {
+        const totalTime = studyTimer.getElapsedSeconds();
         if (collection) {
-          if (questionData?.solutions) showSolution({ ...questionData, leaderboardCompletedAt: new Date().toISOString() });
+          if (questionData?.solutions) {
+            showSolution({
+              ...questionData,
+              totalTime,
+              leaderboardCompletedAt: new Date().toISOString(),
+            });
+          }
           return;
         }
         studyTimer.destroy();
@@ -205,6 +212,7 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
             total,
             leaderboardSubmissionId: questionData?.leaderboardSubmissionId,
             completedAt: new Date().toISOString(),
+            totalTime,
           },
         });
       },
@@ -321,9 +329,15 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
 
           <div>{title}</div>
           {viewMode === "solution" && (
-            <div>
+            <div className="answer-summary">
               答对题目数：{solutionData?.correctCount} /{" "}
               {solutionData?.questionCount}
+              {solutionData?.totalTime !== undefined && (
+                <span> · 总用时：{formatStudyTime(solutionData.totalTime)}</span>
+              )}
+              {solutionData?.difficulty !== undefined && (
+                <span> · 难度：{solutionData.difficulty}</span>
+              )}
             </div>
           )}
           {viewMode === "solution" && (
