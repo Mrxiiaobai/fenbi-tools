@@ -459,6 +459,7 @@ export const Detail = () => {
               }
               return (
                 <QuestionItem
+                  showSolution={page === 2}
                   key={group.key}
                   onChange={(event, item) => answerChoice(event.target.value, item, singleQuestion)}
                   controlled={page === 1}

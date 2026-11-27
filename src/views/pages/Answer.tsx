@@ -185,6 +185,7 @@ export const Answer = () => {
               }
               return (
                 <QuestionItem
+                  showSolution
                   key={`${page}-${index}`}
                   onChange={noopQuestionChange}
                   data={item}

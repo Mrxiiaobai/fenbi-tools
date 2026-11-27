@@ -159,6 +159,7 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
 
           return {
             ...question,
+            answerTime: (question.answerTime ?? 0) + time,
             userAnswer: {
               type: 201,
               choice: String(event.target.value),
@@ -252,12 +253,13 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
   });
 
   function showSolution(data: TSolutionData) {
-    const userAnswerMap = new Map(
-      (questionData?.questions || []).map((item) => [getQuestionKey(item), item.userAnswer]),
+    const attempts = new Map(
+      (questionData?.questions || []).map((item) => [getQuestionKey(item), item]),
     );
-    const solutionsWithUserAnswers = (data.solutions || []).map((item) => ({
-      ...item, userAnswer: userAnswerMap.get(getQuestionKey(item)),
-    }));
+    const solutionsWithUserAnswers = (data.solutions || []).map((item) => {
+      const attempt = attempts.get(getQuestionKey(item));
+      return { ...item, userAnswer: attempt?.userAnswer, answerTime: attempt?.answerTime };
+    });
     const { correctCount } = getObjectiveResultStats(solutionsWithUserAnswers);
 
     if (!collection) {
@@ -351,6 +353,7 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
               const groupMaterials = buildGroupMaterials(item);
               return (
                 <QuestionItem
+                  showSolution={viewMode === "solution"}
                   key={`${viewMode}-${currentPage}-${index}`}
                   onChange={onAnswerChange}
                   data={item}

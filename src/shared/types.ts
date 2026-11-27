@@ -25,6 +25,7 @@ export interface FenbiAnswer {
 
 export interface UserAnswerRecord {
   answer?: FenbiAnswer;
+  time?: number;
 }
 
 export type UserAnswers = Record<string, UserAnswerRecord>;
@@ -145,6 +146,7 @@ export interface QuestionItem {
   materialIndexes?: number[] | null;
   materialKeys?: Array<string | number>;
   userAnswer?: FenbiAnswer;
+  answerTime?: number;
   materialContent?: string | null;
 }
 
@@ -165,7 +167,14 @@ export interface QuestionCollectionResult extends SetQuestionCollection {
   error?: string;
 }
 
+export interface QuestionMeta {
+  id?: number;
+  correctRatio?: number;
+  mostWrongAnswer?: FenbiAnswer | null;
+}
+
 export interface SolutionItem extends QuestionItem {
+  meta?: QuestionMeta;
   solution?: string;
   keypoints?: SolutionKeypoint[];
 }

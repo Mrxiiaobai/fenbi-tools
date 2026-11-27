@@ -55,6 +55,8 @@ import {
   getPracticeKeypointTree,
   getErrorQuestionIds,
   getPracticeSolutions,
+  getPracticeQuestionMeta,
+  getExerciseQuestionMeta,
   setProfileCollection,
   getExercisesId,
   getExercisesUrl,
@@ -366,10 +368,9 @@ const attachUserAnswers = <TItem extends QuestionItem | SolutionItem>(
   if (!items || !userAnswers) return;
 
   items.forEach((item) => {
-    const answer = userAnswers[String(item.globalId)]?.answer;
-    if (answer) {
-      item.userAnswer = answer;
-    }
+    const record = userAnswers[String(item.globalId)];
+    if (record?.answer) item.userAnswer = record.answer;
+    if (record?.time != null) item.answerTime = record.time;
   });
 };
 
@@ -897,7 +898,7 @@ export default class WebviewHandle {
     });
   }
 
-  private async loadErrorPracticePage(params: ErrorPracticePostData, collection = false) {
+  private async loadErrorPracticePage(params: ErrorPracticePostData, collection = false, includeMeta = collection) {
     const category = params.category || SELECTENUM.XINGCE;
     const page = normalizeErrorPracticePage(params.page);
     const limit = normalizeErrorPracticeLimit(params.limit);
@@ -944,9 +945,12 @@ export default class WebviewHandle {
       throw new Error("当前页暂无错题");
     }
 
-    const payloads = await Promise.all(
-      chunkIds(questionIds).map((ids) => getPracticeSolutions(category, ids, collection ? "collects" : "errors")),
-    );
+    const chunks = chunkIds(questionIds);
+    const [payloads, metaBatches] = await Promise.all([
+      Promise.all(chunks.map(ids => getPracticeSolutions(category, ids, collection ? "collects" : "errors"))),
+      includeMeta ? Promise.all(chunks.map(ids => getPracticeQuestionMeta(category, ids).catch(() => []))) : [],
+    ]);
+    const metaById = new Map(metaBatches.flat().map(meta => [String(meta.id), meta]));
     const solutions = sortItemsByQuestionIds(
       payloads.reduce<SolutionItem[]>((items, payload) => {
         return items.concat(flattenResponseItems<SolutionItem>(payload));
@@ -957,6 +961,7 @@ export default class WebviewHandle {
     if (collection && !solutions.length) throw new Error("未能获取收藏题目，请返回刷新目录");
     const seenMaterialContents = new Set<string>();
     const solutionsWithMaterialContent = solutions.map((sol) => {
+      sol.meta = metaById.get(getQuestionIdentity(sol)) ?? sol.meta;
       const materialIdx = sol.materialIndexes?.[0];
       const material =
         typeof materialIdx === "number" ? rawMaterials[materialIdx] : null;
@@ -1004,7 +1009,7 @@ export default class WebviewHandle {
 
   async getErrorPracticeSolution(params: ErrorPracticePostData) {
     const { pagination, questionIds, solutions, materials } =
-      await this.loadErrorPracticePage(params);
+      await this.loadErrorPracticePage(params, false, true);
 
     webview.postMessage({
       command: "errorPracticeSolution",
@@ -1428,14 +1433,20 @@ export default class WebviewHandle {
       throw new Error("获取解析地址失败");
     }
 
-    const [solutionRes, collectionStates, report] = await Promise.all([
+    const [solutionRes, collectionStates, report, metaByGlobalId] = await Promise.all([
       getSolutionQuestion(staticUrl, category),
       getCollectionStates(res.data?.switchVO, category),
       getExerciseReport(category, combineKey).catch(() => undefined),
+      getExerciseQuestionMeta(category, res.data?.switchVO?.requestKey).catch(() => undefined),
     ]);
     applyCollectionStates(solutionRes.solutions, collectionStates);
 
     attachUserAnswers(solutionRes.solutions, res.data?.userAnswers);
+    if (metaByGlobalId) {
+      for (const item of solutionRes.solutions || []) {
+        item.meta = metaByGlobalId[String(item.globalId)] ?? item.meta;
+      }
+    }
     solutionRes.correctCount = getObjectiveResultStats(solutionRes.solutions).correctCount;
     solutionRes.questionCount = solutionRes.solutions?.length || 0;
 

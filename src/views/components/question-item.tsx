@@ -15,6 +15,7 @@ interface TQuestionItemProps {
   index: number;
   disabled?: boolean;
   controlled?: boolean;
+  showSolution?: boolean;
   onChange: (
     e: RadioChangeEvent,
     item: QuestionRenderItem,
@@ -36,6 +37,15 @@ const getChoiceLabel = (
   multiple: boolean,
 ) => {
   return parseChoiceIndexes(choice, multiple).map(getChoiceText).join("、");
+};
+
+const formatAnswerTime = (time?: number) => {
+  if (!Number.isFinite(time) || time < 0) return;
+  const hours = Math.floor(time / 3600);
+  const minutes = Math.floor(time % 3600 / 60);
+  const seconds = Math.floor(time % 60);
+  return (hours ? `${hours}时` : "") + (minutes ? `${minutes}分` : "") +
+    (seconds || (!hours && !minutes) ? `${seconds}秒` : "");
 };
 
 export const QuestionItem = (props: TQuestionItemProps) => {
@@ -64,13 +74,16 @@ export const QuestionItem = (props: TQuestionItemProps) => {
           }}
         ></div>
       )} */}
-      {data.map((ele: QuestionRenderItem, index: number) => {
+      {data.map((ele: TSolutionItem, index: number) => {
         const isMultiple = ele.type === 2;
         const questionTypeText = isMultiple ? "多选题" : "单选题";
         const userChoice = ele?.userAnswer?.choice;
         const correctChoice = ele?.correctAnswer?.choice;
         const userChoiceLabel = getChoiceLabel(userChoice, isMultiple);
         const correctChoiceLabel = getChoiceLabel(correctChoice, isMultiple);
+        const ratio = ele.meta?.correctRatio;
+        const answerTime = userChoiceLabel && formatAnswerTime(ele.answerTime);
+        const wrongChoiceLabel = getChoiceLabel(ele.meta?.mostWrongAnswer?.choice, isMultiple);
         const isCorrect = userChoice === correctChoice;
 
         return (
@@ -206,15 +219,12 @@ export const QuestionItem = (props: TQuestionItemProps) => {
                 })}
               </div>
 
-              {"solution" in ele && ele.solution && (
+              {props.showSolution && (
                 <div className="solution-container">
-                  <p>
+                  <p className="solution-answer-stats">
                     {ele?.userAnswer?.choice !== undefined && (
                       <span
                         className={isCorrect ? "green" : "red"}
-                        style={{
-                          marginRight: "5px",
-                        }}
                       >
                         你的答案：{userChoiceLabel}
                       </span>
@@ -222,16 +232,18 @@ export const QuestionItem = (props: TQuestionItemProps) => {
                     <span className="green">
                       正确答案：{correctChoiceLabel}
                     </span>
+                    {Number.isFinite(ratio) && ratio >= 0 && ratio <= 100 && (
+                      <span className="green">全站正确率：{Math.round(ratio)}%</span>
+                    )}
+                    {answerTime && <span className="green">答题用时：{answerTime}</span>}
+                    {wrongChoiceLabel && <span className="red">易错项：{wrongChoiceLabel}</span>}
                   </p>
-                  <div className="green" style={{ fontWeight: "bold" }}>
-                    解析：
-                  </div>
-                  <div
-                    className="solution"
-                    dangerouslySetInnerHTML={{
-                      __html: setImg(ele.solution),
-                    }}
-                  ></div>
+                  {ele.solution && (
+                    <>
+                      <div className="green" style={{ fontWeight: "bold" }}>解析：</div>
+                      <div className="solution" dangerouslySetInnerHTML={{ __html: setImg(ele.solution) }} />
+                    </>
+                  )}
                   {ele.keypoints && ele.keypoints.length > 0 && (
                     <div className="keypoints">
                       <span className="keypoints-label">考点：</span>

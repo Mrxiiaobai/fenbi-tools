@@ -22,6 +22,7 @@ import {
   PaperLabel,
   QuestionCard,
   QuestionItem,
+  QuestionMeta,
   QuestionPayload,
   SolutionPayload,
   SydwmsEpisodeMetaPayload,
@@ -394,6 +395,21 @@ export const getSolution = async (category = "xingce", combineKey: string) => {
   const url = `https://tiku.fenbi.com/combine/exercise/getSolution?format=html&key=${combineKey}&routecs=${category}&kav=121&av=121&hav=121&app=web`;
   const res = await ajax<ExerciseResult>("GET", url);
   return res;
+};
+
+export const getExerciseQuestionMeta = async (category: string, requestKey?: string) => {
+  if (!requestKey || isEssayCategory(category)) return;
+  const query = new URLSearchParams({ requestKey, routecs: category });
+  const result = await ajax<{ data?: Record<string, QuestionMeta> }>("GET",
+    `https://tiku.fenbi.com/combine/question/getMeta?${query}&${CURRENT_WEB_API_QUERY}`);
+  return result?.data;
+};
+
+export const getPracticeQuestionMeta = async (category: string, questionIds: string[]) => {
+  const query = new URLSearchParams({ ids: questionIds.join(",") });
+  const result = await ajax<QuestionMeta[]>("GET",
+    `https://tiku.fenbi.com/api/${encodeURIComponent(category)}/question/meta?${query}&${CURRENT_WEB_API_QUERY}`);
+  return Array.isArray(result) ? result : [];
 };
 
 export const getExerciseReport = async (category = "xingce", combineKey: string) => {
