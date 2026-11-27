@@ -14,6 +14,7 @@ interface TQuestionItemProps {
   materials: TMaterials[];
   index: number;
   disabled?: boolean;
+  controlled?: boolean;
   onChange: (
     e: RadioChangeEvent,
     item: QuestionRenderItem,
@@ -183,7 +184,7 @@ export const QuestionItem = (props: TQuestionItemProps) => {
                             index,
                           );
                         }}
-                        defaultValue={parseChoiceIndexes(userChoice, true)}
+                        {...{ [props.controlled ? "value" : "defaultValue"]: parseChoiceIndexes(userChoice, true) }}
                       >
                         {options}
                       </Checkbox.Group>
@@ -197,7 +198,7 @@ export const QuestionItem = (props: TQuestionItemProps) => {
                       onChange={(e) => {
                         onChange(e, ele, index);
                       }}
-                      defaultValue={parseChoiceIndexes(userChoice)[0]}
+                      {...{ [props.controlled ? "value" : "defaultValue"]: parseChoiceIndexes(userChoice)[0] }}
                     >
                       {options}
                     </Radio.Group>

@@ -1,7 +1,14 @@
 import * as vscode from "vscode";
 import { webview } from "./utils/webview";
 import WebviewHandle from "./api/webviewHandle";
+import { EditorPractice } from "./utils/editorPractice";
 import { sidebarActions, SidebarAction } from "./shared/types";
+
+let practice: EditorPractice | undefined;
+
+export function deactivate() {
+  return practice?.dispose();
+}
 
 export function activate(context: vscode.ExtensionContext) {
   const provider = new MyWebviewProvider(context);
@@ -40,6 +47,9 @@ class MyWebviewProvider implements vscode.WebviewViewProvider {
 
   async resolveWebviewView(webviewView: vscode.WebviewView) {
     this.view = webviewView;
+    await practice?.dispose();
+    const editorPractice = new EditorPractice(webviewView);
+    practice = editorPractice;
     const resetShortcuts = () => {
       for (const action of sidebarActions) {
         void vscode.commands.executeCommand("setContext", `fenbiTools.${action}Available`, false);
@@ -50,6 +60,7 @@ class MyWebviewProvider implements vscode.WebviewViewProvider {
         if (!webviewView.visible) resetShortcuts();
       }),
       webviewView.onDidDispose(() => {
+        void editorPractice.dispose();
         this.view = undefined;
         resetShortcuts();
       }),

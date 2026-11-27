@@ -3,7 +3,7 @@ import {
   isEssayCategory,
   isInterviewCategory,
 } from "../shared/category";
-import { buildMaterialsForQuestions } from "../shared/materials";
+import { buildMaterialsForQuestions, getQuestionCardNodes } from "../shared/materials";
 import {
   CacheData,
   CategoryNode,
@@ -262,8 +262,17 @@ export const getQuestion = async (
 ) => {
   const _url = `${url}&routecs=${category}&type=1&kav=121&av=121&hav=121&app=web`;
   const res = await ajax<QuestionApiResponse>("GET", _url);
+  const nodes = getQuestionCardNodes(res.card);
+  const byKey = new Map(res.materials?.map(material => [String(material.globalId), material.content]));
   return {
     ...res,
+    questions: res.questions?.map((item, index) => {
+      const keys = nodes[index]?.materialKeys || item.materialKeys;
+      const parts = keys?.length
+        ? keys.map(key => byKey.get(String(key)))
+        : item.materialIndexes?.map(i => res.materials?.[i]?.content);
+      return { ...item, materialContent: item.materialContent || parts?.filter(Boolean).join("<br>") };
+    }),
     materials: buildMaterialsForQuestions(res.card, res.materials),
   };
 };

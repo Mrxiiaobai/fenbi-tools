@@ -3,7 +3,7 @@ import { SwapOutlined } from "@ant-design/icons";
 import { LeaderboardResultStatus } from "../components/leaderboard-result";
 import "../style/leaderboard.less";
 import { Button, Spin, Modal } from "antd";
-import { RadioChangeEvent } from "antd/es/radio";
+import { EditorPracticeButton } from "../components/editor-practice-button";
 import { groupByMaterialIndexesTo2DArray } from "../utils/analyze";
 import {
   TQuestionData,
@@ -21,7 +21,7 @@ import { ShenlunItem } from "../components/shenlun-item";
 
 import CanvasDrawing from "../components/canvas-drawing";
 import "../style/detail.less";
-import { isEssayCategory } from "../utils/constant";
+import { isEssayCategory, SELECTENUM } from "../utils/constant";
 import { useVscodeMessage } from "../hooks/useVscodeMessage";
 import { formatStudyTime, useStudyTimer } from "../hooks/useStudyTimer";
 
@@ -49,11 +49,13 @@ export const Detail = () => {
   const [loading, setLoading] = React.useState(true);
 
   const [page, setPage] = React.useState<number>(1);
-  const [answerMode, setAnswerMode] = React.useState<"all" | "single">("all");
+  const [editorSession, setEditorSession] = React.useState<string>();
   const [currentQuestionIndex, setCurrentQuestionIndex] = React.useState(0);
   const [questionData, setQuestionData] = React.useState<TQuestionData>();
   const [solutionData, setSolutionData] = React.useState<TSolutionData>();
   const { setting, setSetting } = useSetting();
+  const canUseSingleQuestionMode = !isEssayCategory(setting.categoryId);
+  const singleQuestion = canUseSingleQuestionMode && (Boolean(editorSession) || setting.answerMode === "single");
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -91,11 +93,6 @@ export const Detail = () => {
       studyTimer.start();
     }
   }, [questionData?.questions, isFirst, studyTimer.start]);
-
-  React.useEffect(() => {
-    if (isEssayCategory(setting.categoryId)) return;
-    setAnswerMode(setting.answerMode === "single" ? "single" : "all");
-  }, [setting.answerMode, setting.categoryId]);
 
   const getAnswerTime = React.useCallback(() => {
     const now = Date.now();
@@ -161,6 +158,7 @@ export const Detail = () => {
 
   const onPause = () => {
     if (!studyTimer.isRunning) return;
+    setEditorSession(undefined);
     pausedAtRef.current = Date.now();
     studyTimer.pause();
     setIsPaused(true);
@@ -176,7 +174,7 @@ export const Detail = () => {
     setIsPaused(false);
   };
 
-  const onRaioChange = (e: RadioChangeEvent, item: TQuestionItem) => {
+  const answerChoice = (value: string | number, item: TQuestionItem, advance: boolean) => {
     if (page === 1) {
       const questionKey = String(item.globalId || item.id || "");
       setQuestionData((prev) => {
@@ -191,13 +189,13 @@ export const Detail = () => {
               userAnswer: {
                 ...question.userAnswer,
                 type: 201,
-                choice: String(e.target.value),
+                choice: String(value),
               },
             };
           }),
         };
       });
-      if (answerMode === "single" && item.type !== 2) {
+      if (advance && item.type !== 2) {
         setCurrentQuestionIndex((current) =>
           Math.min(
             current + 1,
@@ -215,7 +213,7 @@ export const Detail = () => {
         time: getAnswerTime(),
         combineKey: combineKey,
         category: setting.categoryId,
-        answer: e.target.value,
+        answer: value,
         exerciseId: questionData?.exerciseId,
       },
     });
@@ -241,6 +239,7 @@ export const Detail = () => {
     modal.confirm({
       title: "确认提交",
       onOk: () => {
+        setEditorSession(undefined);
         const totalTime = studyTimer.getElapsedSeconds();
         studyTimer.destroy();
         pausedAtRef.current = null;
@@ -281,7 +280,6 @@ export const Detail = () => {
   const list: Array<TQuestionItem[] | TSolutionItem[]> =
     page === 1 ? questions : solutions;
 
-  const canUseSingleQuestionMode = !isEssayCategory(setting.categoryId);
   const questionEntries = canUseSingleQuestionMode
     ? questions.flatMap((group, groupIndex) =>
         group.map((item) => {
@@ -295,7 +293,7 @@ export const Detail = () => {
     : [];
   const currentQuestion = questionEntries[currentQuestionIndex];
   const displayGroups =
-    page === 1 && canUseSingleQuestionMode && answerMode === "single"
+    page === 1 && singleQuestion
       ? currentQuestion
         ? [
             {
@@ -316,9 +314,8 @@ export const Detail = () => {
         }));
 
   const toggleAnswerMode = () => {
-    const nextMode = answerMode === "all" ? "single" : "all";
+    const nextMode = singleQuestion ? "all" : "single";
     if (nextMode === "single") setCurrentQuestionIndex(0);
-    setAnswerMode(nextMode);
     setSetting((prev) => ({ ...prev, answerMode: nextMode }));
     vscode.postMessage({
       command: "updateSettings",
@@ -336,15 +333,16 @@ export const Detail = () => {
   };
 
   React.useEffect(() => {
-    if (page !== 1 || answerMode !== "single") return;
+    if (page !== 1 || !singleQuestion) return;
     window.scrollTo({ top: 0, behavior: "auto" });
-  }, [answerMode, currentQuestionIndex, page]);
+  }, [singleQuestion, currentQuestionIndex, page]);
 
   useVscodeMessage((message) => {
     if (["getQuestion", "solution", "message"].includes(message.command)) setLoading(false);
 
     if (message.command === "getQuestion") {
       const data = message.data as TQuestionData;
+      setEditorSession(undefined);
       setQuestionData(data);
       setCombineKey(data.combineKey || "");
       setCurrentQuestionIndex(0);
@@ -409,12 +407,22 @@ export const Detail = () => {
             <div className="answer-mode-row">
               <Button
                 icon={<SwapOutlined aria-hidden="true" />}
-                title={answerMode === "all" ? "切换为逐题答题" : "切换为整页答题"}
+                title={editorSession ? "注释答题期间使用逐题模式" : singleQuestion ? "切换为整页答题" : "切换为逐题答题"}
                 onClick={toggleAnswerMode}
-                disabled={loading || isPaused || !questionEntries.length}
+                disabled={Boolean(editorSession) || loading || isPaused || !questionEntries.length}
               >
-                答题模式：{answerMode === "all" ? "整页答题" : "逐题答题"}
+                答题模式：{singleQuestion ? "逐题答题" : "整页答题"}
               </Button>
+              {setting.categoryId === SELECTENUM.XINGCE && currentQuestion && !loading && !isPaused && (
+                <EditorPracticeButton key={combineKey}
+                  session={editorSession} onSessionChange={setEditorSession}
+                  item={currentQuestion.item}
+                  material={currentQuestion.item.materialContent}
+                  index={currentQuestionIndex} total={questionEntries.length}
+                  onAnswer={value => answerChoice(value, currentQuestion.item, true)}
+                  onMove={moveQuestion} onSubmit={onSubmit}
+                />
+              )}
             </div>
           )}
           {page == 2 && (
@@ -452,7 +460,8 @@ export const Detail = () => {
               return (
                 <QuestionItem
                   key={group.key}
-                  onChange={onRaioChange}
+                  onChange={(event, item) => answerChoice(event.target.value, item, singleQuestion)}
+                  controlled={page === 1}
                   data={group.items}
                   index={group.index}
                   materials={group.materials}
@@ -464,8 +473,7 @@ export const Detail = () => {
           </QuestionCollections>
 
           {page === 1 &&
-            canUseSingleQuestionMode &&
-            answerMode === "single" &&
+            singleQuestion &&
             questionEntries.length > 0 && (
               <div className="single-question-navigation">
                 <Button

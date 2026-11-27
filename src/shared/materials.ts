@@ -1,6 +1,6 @@
 import { MaterialData, QuestionCard } from "./types";
 
-const getQuestionCardNodes = (card: QuestionCard | undefined) => {
+export const getQuestionCardNodes = (card: QuestionCard | undefined) => {
   return (card?.children || []).flatMap((chapter) => chapter.children || []);
 };
 

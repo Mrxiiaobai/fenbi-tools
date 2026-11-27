@@ -639,6 +639,7 @@ const extractErrorMaterials = (
 };
 
 export default class WebviewHandle {
+  private pendingAnswers = new Map<string, Promise<void>>();
   private leaderboardResults = new Map<string, LeaderboardResult | null>();
   private leaderboardUploads = new Set<string>();
 
@@ -1350,11 +1351,19 @@ export default class WebviewHandle {
           choice: String(params.answer),
         };
 
-    await incr(params.category, params.combineKey, {
-      answer,
-      key: String(params.globalId),
-      time: normalizeAnswerTime(params),
+    const { category, combineKey } = params;
+    const update = { answer, key: String(params.globalId), time: normalizeAnswerTime(params) };
+    // Preserve click order when an earlier option is still being saved.
+    const previous = this.pendingAnswers.get(combineKey) || Promise.resolve();
+    const pending = previous.catch(() => undefined).then(async () => {
+      await incr(category, combineKey, update);
     });
+    this.pendingAnswers.set(combineKey, pending);
+    try {
+      await pending;
+    } finally {
+      if (this.pendingAnswers.get(combineKey) === pending) this.pendingAnswers.delete(combineKey);
+    }
   }
 
   async submit(params: SubmitPostData) {
@@ -1364,6 +1373,7 @@ export default class WebviewHandle {
     }
 
     const completedAt = new Date().toISOString();
+    await this.pendingAnswers.get(params.combineKey);
     const submitRes = await submit(category, params.combineKey);
     if (submitRes.msg === "needPayment") {
       webview.postMessage({
