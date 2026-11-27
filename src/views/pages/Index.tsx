@@ -145,6 +145,20 @@ const SettingsPanel = ({
       </div>
 
       <div>
+        <span style={settingLabelStyle}>答题模式</span>
+        <Select
+          size="small"
+          value={settingsDraft.answerMode || "all"}
+          options={[
+            { label: "整页答题", value: "all" },
+            { label: "逐题答题", value: "single" },
+          ]}
+          style={settingControlStyle}
+          onChange={(value) => updateSettingsDraft("answerMode", value)}
+        />
+      </div>
+
+      <div>
         <span style={settingLabelStyle}>选项排除线</span>
         <Switch
           size="small"
@@ -393,6 +407,7 @@ export const Home = () => {
     setSettingsDraft({
       color: setting.color || "#ffffff",
       backgroundColor: setting.backgroundColor || "#21222b",
+      answerMode: setting.answerMode === "single" ? "single" : "all",
       needLineThrough: Boolean(setting.needLineThrough),
       fontSize: Number(setting.fontSize) || 12,
       correctColor: setting.correctColor || "#30c9a1",
@@ -421,6 +436,7 @@ export const Home = () => {
       postData: {
         color: settingsDraft.color || "#ffffff",
         backgroundColor: settingsDraft.backgroundColor || "#21222b",
+        answerMode: settingsDraft.answerMode === "single" ? "single" : "all",
         needLineThrough: Boolean(settingsDraft.needLineThrough),
         fontSize: Number(settingsDraft.fontSize) || 12,
         correctColor: settingsDraft.correctColor || "#30c9a1",

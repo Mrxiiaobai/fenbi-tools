@@ -4,6 +4,7 @@ export interface FenbiSetting {
   color?: string;
   backgroundColor?: string;
   categoryId?: string;
+  answerMode?: "all" | "single";
   needLineThrough?: boolean;
   fontSize?: number;
   correctColor?: string;

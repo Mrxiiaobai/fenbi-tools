@@ -168,6 +168,7 @@ interface OpenInBrowserPostData {
 interface UpdateSettingsPostData {
   color?: string;
   backgroundColor?: string;
+  answerMode?: "all" | "single";
   needLineThrough?: boolean;
   fontSize?: number;
   correctColor?: string;
@@ -1520,6 +1521,7 @@ export default class WebviewHandle {
     const updates: Array<[keyof UpdateSettingsPostData, unknown]> = [
       ["color", params.color],
       ["backgroundColor", params.backgroundColor],
+      ["answerMode", params.answerMode],
       ["needLineThrough", params.needLineThrough],
       ["fontSize", params.fontSize],
       ["correctColor", params.correctColor],

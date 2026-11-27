@@ -10,6 +10,7 @@ const defaultSetting: TSetting = {
   color: "#ffffff",
   backgroundColor: "#ffffff",
   categoryId: "xingce",
+  answerMode: "all",
   needLineThrough: false,
   fontSize: 12,
   correctColor: "#30c9a1",

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { SwapOutlined } from "@ant-design/icons";
 import { LeaderboardResultStatus } from "../components/leaderboard-result";
 import "../style/leaderboard.less";
 import { Button, Spin, Modal } from "antd";
@@ -48,9 +49,11 @@ export const Detail = () => {
   const [loading, setLoading] = React.useState(true);
 
   const [page, setPage] = React.useState<number>(1);
+  const [answerMode, setAnswerMode] = React.useState<"all" | "single">("all");
+  const [currentQuestionIndex, setCurrentQuestionIndex] = React.useState(0);
   const [questionData, setQuestionData] = React.useState<TQuestionData>();
   const [solutionData, setSolutionData] = React.useState<TSolutionData>();
-  const { setting } = useSetting();
+  const { setting, setSetting } = useSetting();
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -88,6 +91,11 @@ export const Detail = () => {
       studyTimer.start();
     }
   }, [questionData?.questions, isFirst, studyTimer.start]);
+
+  React.useEffect(() => {
+    if (isEssayCategory(setting.categoryId)) return;
+    setAnswerMode(setting.answerMode === "single" ? "single" : "all");
+  }, [setting.answerMode, setting.categoryId]);
 
   const getAnswerTime = React.useCallback(() => {
     const now = Date.now();
@@ -169,6 +177,35 @@ export const Detail = () => {
   };
 
   const onRaioChange = (e: RadioChangeEvent, item: TQuestionItem) => {
+    if (page === 1) {
+      const questionKey = String(item.globalId || item.id || "");
+      setQuestionData((prev) => {
+        if (!prev?.questions) return prev;
+        return {
+          ...prev,
+          questions: prev.questions.map((question) => {
+            const currentKey = String(question.globalId || question.id || "");
+            if (currentKey !== questionKey) return question;
+            return {
+              ...question,
+              userAnswer: {
+                ...question.userAnswer,
+                type: 201,
+                choice: String(e.target.value),
+              },
+            };
+          }),
+        };
+      });
+      if (answerMode === "single" && item.type !== 2) {
+        setCurrentQuestionIndex((current) =>
+          Math.min(
+            current + 1,
+            Math.max((questionData?.questions?.length || 1) - 1, 0),
+          ),
+        );
+      }
+    }
     vscode.postMessage({
       command: "answer",
       inc: true,
@@ -244,6 +281,65 @@ export const Detail = () => {
   const list: Array<TQuestionItem[] | TSolutionItem[]> =
     page === 1 ? questions : solutions;
 
+  const canUseSingleQuestionMode = !isEssayCategory(setting.categoryId);
+  const questionEntries = canUseSingleQuestionMode
+    ? questions.flatMap((group, groupIndex) =>
+        group.map((item) => {
+          const material = questionData?.materials?.[groupIndex];
+          return {
+            item,
+            materials: material === undefined ? [] : [material],
+          };
+        }),
+      )
+    : [];
+  const currentQuestion = questionEntries[currentQuestionIndex];
+  const displayGroups =
+    page === 1 && canUseSingleQuestionMode && answerMode === "single"
+      ? currentQuestion
+        ? [
+            {
+              items: [currentQuestion.item],
+              materials: currentQuestion.materials,
+              questionNumberOffset: currentQuestionIndex,
+              index: 0,
+              key: `single-${currentQuestionIndex}`,
+            },
+          ]
+        : []
+      : list.map((items, index) => ({
+          items,
+          materials: questionData?.materials || [],
+          questionNumberOffset: 0,
+          index,
+          key: `${page}-${index}`,
+        }));
+
+  const toggleAnswerMode = () => {
+    const nextMode = answerMode === "all" ? "single" : "all";
+    if (nextMode === "single") setCurrentQuestionIndex(0);
+    setAnswerMode(nextMode);
+    setSetting((prev) => ({ ...prev, answerMode: nextMode }));
+    vscode.postMessage({
+      command: "updateSettings",
+      postData: { answerMode: nextMode },
+    });
+  };
+
+  const moveQuestion = (offset: number) => {
+    setCurrentQuestionIndex((current) =>
+      Math.min(
+        Math.max(current + offset, 0),
+        Math.max(questionEntries.length - 1, 0),
+      ),
+    );
+  };
+
+  React.useEffect(() => {
+    if (page !== 1 || answerMode !== "single") return;
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }, [answerMode, currentQuestionIndex, page]);
+
   useVscodeMessage((message) => {
     if (["getQuestion", "solution", "message"].includes(message.command)) setLoading(false);
 
@@ -251,6 +347,7 @@ export const Detail = () => {
       const data = message.data as TQuestionData;
       setQuestionData(data);
       setCombineKey(data.combineKey || "");
+      setCurrentQuestionIndex(0);
     }
     if (message.command === "message") {
       if (modalIs) return;
@@ -308,6 +405,18 @@ export const Detail = () => {
           {mode === "real" && paperTitle && (
             <div className="paper-answer-title">{paperTitle}</div>
           )}
+          {page === 1 && canUseSingleQuestionMode && (
+            <div className="answer-mode-row">
+              <Button
+                icon={<SwapOutlined aria-hidden="true" />}
+                title={answerMode === "all" ? "切换为逐题答题" : "切换为整页答题"}
+                onClick={toggleAnswerMode}
+                disabled={loading || isPaused || !questionEntries.length}
+              >
+                答题模式：{answerMode === "all" ? "整页答题" : "逐题答题"}
+              </Button>
+            </div>
+          )}
           {page == 2 && (
             <div className="answer-summary">
               答对题目数：{solutionData?.correctCount} /{" "}
@@ -327,31 +436,59 @@ export const Detail = () => {
           <div style={{ height: "10px" }}></div>
 
           <QuestionCollections category={setting.categoryId}>
-            {list.map((item, index) => {
+            {displayGroups.map((group) => {
               if (isEssayCategory(setting.categoryId)) {
                 return (
                   <ShenlunItem
-                    key={`${page}-${index}`}
+                    key={group.key}
                     onChange={onShenlunChange}
-                    data={item}
-                    index={index}
-                    materials={questionData?.materials || []}
+                    data={group.items}
+                    index={group.index}
+                    materials={group.materials}
                     disabled={isPaused}
                   />
                 );
               }
               return (
                 <QuestionItem
-                  key={`${page}-${index}`}
+                  key={group.key}
                   onChange={onRaioChange}
-                  data={item}
-                  index={index}
-                  materials={questionData?.materials || []}
+                  data={group.items}
+                  index={group.index}
+                  materials={group.materials}
+                  questionNumberOffset={group.questionNumberOffset}
                   disabled={isPaused}
                 />
               );
             })}
           </QuestionCollections>
+
+          {page === 1 &&
+            canUseSingleQuestionMode &&
+            answerMode === "single" &&
+            questionEntries.length > 0 && (
+              <div className="single-question-navigation">
+                <Button
+                  onClick={() => moveQuestion(-1)}
+                  disabled={loading || isPaused || currentQuestionIndex === 0}
+                >
+                  上一题
+                </Button>
+                <span>
+                  {currentQuestionIndex + 1} / {questionEntries.length}
+                </span>
+                <Button
+                  onClick={() => moveQuestion(1)}
+                  disabled={
+                    loading ||
+                    isPaused ||
+                    currentQuestionIndex >= questionEntries.length - 1
+                  }
+                >
+                  下一题
+                </Button>
+              </div>
+            )}
 
           <CanvasDrawing shortcutsEnabled={!loading && !isPaused} />
 
