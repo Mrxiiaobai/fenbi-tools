@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Button, Tooltip } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
-import { getObjectiveResultStats } from "../../shared/resultStats";
 import { LeaderboardReportStatus, LeaderboardResult, SolutionPayload } from "../../shared/types";
 import { useVscodeMessage } from "../hooks/useVscodeMessage";
 import { getVscodeApi } from "../utils/vscodeApi";
@@ -27,11 +26,23 @@ export const LeaderboardResultStatus = ({ data }: { data?: SolutionPayload }) =>
 
   React.useEffect(() => {
     if (!submissionId || !data.leaderboardCompletedAt) return;
-    const stats = getObjectiveResultStats(data.solutions);
-    if (!stats.questionCount) return;
-    resultRef.current = { submissionId, ...stats, completedAt: data.leaderboardCompletedAt };
+    const questionCount = Number(data.questionCount);
+    const correctCount = Number(data.correctCount);
+    if (
+      !Number.isInteger(questionCount) ||
+      questionCount < 1 ||
+      !Number.isInteger(correctCount) ||
+      correctCount < 0 ||
+      correctCount > questionCount
+    ) return;
+    resultRef.current = {
+      submissionId,
+      questionCount,
+      correctCount,
+      completedAt: data.leaderboardCompletedAt,
+    };
     upload();
-  }, [submissionId, upload]);
+  }, [data.correctCount, data.leaderboardCompletedAt, data.questionCount, submissionId, upload]);
 
   if (!submissionId || !resultRef.current) return null;
   const result = resultRef.current;
