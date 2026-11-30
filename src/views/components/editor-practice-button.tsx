@@ -30,6 +30,7 @@ function noteContent(html?: string | null): NoteContent {
 }
 
 interface Props {
+  enabled: boolean;
   session?: string;
   onSessionChange: (session: string | undefined) => void;
   item: QuestionItem;
@@ -41,7 +42,7 @@ interface Props {
   onSubmit: () => void;
 }
 
-export function EditorPracticeButton({ session, onSessionChange, item, material, index, total, onAnswer, onMove, onSubmit }: Props) {
+export function EditorPracticeButton({ enabled, session, onSessionChange, item, material, index, total, onAnswer, onMove, onSubmit }: Props) {
   const note = React.useMemo((): EditorQuestion | undefined => {
     if (!session) return;
     const multiple = item.type === 2;
@@ -86,8 +87,14 @@ export function EditorPracticeButton({ session, onSessionChange, item, material,
     }
   });
 
-  return <Button icon={<CommentOutlined />} aria-pressed={Boolean(session)}
-    onClick={() => onSessionChange(session ? undefined : crypto.randomUUID())}>
-    {session ? "关闭注释答题" : "在代码注释中答题"}
-  </Button>;
+  return <>
+    <Button icon={<CommentOutlined />} aria-pressed={enabled}
+      title="同时保存为全局设置，下次行测练习会沿用"
+      onClick={() => vscode.postMessage({ command: "updateSettings", postData: { editorPracticeEnabled: !enabled } })}>
+      {enabled ? "关闭注释答题" : "在代码注释中答题"}
+    </Button>
+    {enabled && !session && <Button onClick={() => onSessionChange(crypto.randomUUID())}>
+      重新打开本题注释
+    </Button>}
+  </>;
 }

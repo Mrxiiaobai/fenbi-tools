@@ -159,6 +159,16 @@ const SettingsPanel = ({
       </div>
 
       <div>
+        <span style={settingLabelStyle}>行测自动开启注释答题</span>
+        <Switch
+          size="small"
+          aria-label="行测自动开启注释答题"
+          checked={Boolean(settingsDraft.editorPracticeEnabled)}
+          onChange={checked => updateSettingsDraft("editorPracticeEnabled", checked)}
+        />
+      </div>
+
+      <div>
         <span style={settingLabelStyle}>选项排除线</span>
         <Switch
           size="small"
@@ -408,6 +418,7 @@ export const Home = () => {
       color: setting.color || "#ffffff",
       backgroundColor: setting.backgroundColor || "#21222b",
       answerMode: setting.answerMode === "single" ? "single" : "all",
+      editorPracticeEnabled: Boolean(setting.editorPracticeEnabled),
       needLineThrough: Boolean(setting.needLineThrough),
       fontSize: Number(setting.fontSize) || 12,
       correctColor: setting.correctColor || "#30c9a1",
@@ -437,6 +448,7 @@ export const Home = () => {
         color: settingsDraft.color || "#ffffff",
         backgroundColor: settingsDraft.backgroundColor || "#21222b",
         answerMode: settingsDraft.answerMode === "single" ? "single" : "all",
+        editorPracticeEnabled: Boolean(settingsDraft.editorPracticeEnabled),
         needLineThrough: Boolean(settingsDraft.needLineThrough),
         fontSize: Number(settingsDraft.fontSize) || 12,
         correctColor: settingsDraft.correctColor || "#30c9a1",

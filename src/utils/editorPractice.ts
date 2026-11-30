@@ -29,6 +29,11 @@ export class EditorPractice implements vscode.Disposable {
 
   constructor(private readonly view: vscode.WebviewView) {
     this.subscriptions = [
+      vscode.workspace.onDidChangeConfiguration(event => {
+        if (!event.affectsConfiguration("fenbiTools.editorPracticeEnabled")) return;
+        const enabled = vscode.workspace.getConfiguration("fenbiTools").get("editorPracticeEnabled", false);
+        void view.webview.postMessage({ command: "setting", data: { editorPracticeEnabled: enabled } });
+      }),
       vscode.languages.registerCodeLensProvider("*", {
         onDidChangeCodeLenses: this.changed.event,
         provideCodeLenses: doc => this.lenses(doc),
@@ -241,7 +246,11 @@ export class EditorPractice implements vscode.Disposable {
       if (image) await vscode.env.openExternal(vscode.Uri.parse(image.url));
       return;
     }
-    if (action === "close") return this.enqueue(() => this.close(session));
+    if (action === "close") return this.enqueue(async () => {
+      await vscode.workspace.getConfiguration("fenbiTools")
+        .update("editorPracticeEnabled", false, vscode.ConfigurationTarget.Global);
+      await this.close(session);
+    });
     if (action === "submit") this.view.show(false);
     else session.token = undefined;
     const delivered = await this.view.webview.postMessage({

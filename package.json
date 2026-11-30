@@ -3,7 +3,7 @@
   "displayName": "Fenbi Tools",
   "description": "粉笔考公&摸鱼学习、考公必备，支持自定义数量、刷题历史、申论等功能",
   "icon": "resources/dark/fish.png",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "license": "PolyForm-Noncommercial-1.0.0",
   "engines": {
     "vscode": "^1.96.0"
@@ -119,6 +119,12 @@
           "type": "string",
           "default": "#21222b",
           "markdownDescription": "自定义背景bgColor颜色，请填写色值，非中文！请修改后刷新"
+        },
+        "fenbiTools.editorPracticeEnabled": {
+          "type": "boolean",
+          "scope": "application",
+          "default": false,
+          "description": "开始行测练习时自动在当前代码文件的临时注释中逐题答题。可在答题页切换此全局设置。"
         },
         "fenbiTools.answerMode": {
           "type": "string",

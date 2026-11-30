@@ -171,6 +171,7 @@ interface UpdateSettingsPostData {
   color?: string;
   backgroundColor?: string;
   answerMode?: "all" | "single";
+  editorPracticeEnabled?: boolean;
   needLineThrough?: boolean;
   fontSize?: number;
   correctColor?: string;
@@ -1543,6 +1544,7 @@ export default class WebviewHandle {
       ["color", params.color],
       ["backgroundColor", params.backgroundColor],
       ["answerMode", params.answerMode],
+      ["editorPracticeEnabled", params.editorPracticeEnabled],
       ["needLineThrough", params.needLineThrough],
       ["fontSize", params.fontSize],
       ["correctColor", params.correctColor],

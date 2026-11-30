@@ -292,6 +292,12 @@ export const Detail = () => {
       )
     : [];
   const currentQuestion = questionEntries[currentQuestionIndex];
+  const editorExercise = page === 1 && setting.categoryId === SELECTENUM.XINGCE &&
+    currentQuestion && !loading && !isPaused ? combineKey : undefined;
+  React.useEffect(() => {
+    // A failed or interrupted session can be retried manually without losing the preference.
+    setEditorSession(editorExercise && setting.editorPracticeEnabled ? crypto.randomUUID() : undefined);
+  }, [editorExercise, setting.editorPracticeEnabled]);
   const displayGroups =
     page === 1 && singleQuestion
       ? currentQuestion
@@ -413,8 +419,9 @@ export const Detail = () => {
               >
                 答题模式：{singleQuestion ? "逐题答题" : "整页答题"}
               </Button>
-              {setting.categoryId === SELECTENUM.XINGCE && currentQuestion && !loading && !isPaused && (
+              {editorExercise && (
                 <EditorPracticeButton key={combineKey}
+                  enabled={Boolean(setting.editorPracticeEnabled)}
                   session={editorSession} onSessionChange={setEditorSession}
                   item={currentQuestion.item}
                   material={currentQuestion.item.materialContent}
