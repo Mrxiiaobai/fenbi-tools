@@ -90,6 +90,7 @@ export const QuestionItem = (props: TQuestionItemProps) => {
           <div key={ele.globalId || ele.id || index}>
             {(materials || []).length > 0 && (
               <div
+                data-practice-content="material"
                 key={index}
                 dangerouslySetInnerHTML={{
                   __html: setImg(materials?.[index]?.content),
@@ -102,6 +103,7 @@ export const QuestionItem = (props: TQuestionItemProps) => {
                 <QuestionCollectionButton question={ele} disabled={disabled} />
               </div>
               <div
+                data-practice-content="stem"
                 dangerouslySetInnerHTML={{
                   __html: setImg(ele.content),
                 }}
@@ -137,6 +139,7 @@ export const QuestionItem = (props: TQuestionItemProps) => {
                               >
                                 <span>{radioMap[index2 + 1]}、</span>
                                 <span
+                                  data-practice-content="option"
                                   dangerouslySetInnerHTML={{
                                     __html: newOption,
                                   }}
@@ -154,6 +157,7 @@ export const QuestionItem = (props: TQuestionItemProps) => {
                               >
                                 <span>{radioMap[index2 + 1]}、</span>
                                 <span
+                                  data-practice-content="option"
                                   dangerouslySetInnerHTML={{
                                     __html: newOption,
                                   }}

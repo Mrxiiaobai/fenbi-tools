@@ -50,6 +50,7 @@ export const Detail = () => {
 
   const [page, setPage] = React.useState<number>(1);
   const [editorSession, setEditorSession] = React.useState<string>();
+  const questionContainer = React.useRef<HTMLDivElement>(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = React.useState(0);
   const [questionData, setQuestionData] = React.useState<TQuestionData>();
   const [solutionData, setSolutionData] = React.useState<TSolutionData>();
@@ -283,7 +284,9 @@ export const Detail = () => {
   const questionEntries = canUseSingleQuestionMode
     ? questions.flatMap((group, groupIndex) =>
         group.map((item) => {
-          const material = questionData?.materials?.[groupIndex];
+          const material = item.materialContent
+            ? { content: item.materialContent }
+            : questionData?.materials?.[groupIndex];
           return {
             item,
             materials: material === undefined ? [] : [material],
@@ -376,7 +379,7 @@ export const Detail = () => {
   return (
     <div className="detail_page">
       <Spin tip="loading..." spinning={loading}>
-        <div className="question-container">
+        <div className="question-container" ref={questionContainer}>
           <div className="top-bar">
             <Button type="text" onClick={onBack}>
               返回上一页
@@ -423,8 +426,9 @@ export const Detail = () => {
                 <EditorPracticeButton key={combineKey}
                   enabled={Boolean(setting.editorPracticeEnabled)}
                   session={editorSession} onSessionChange={setEditorSession}
+                  questionContainer={questionContainer}
                   item={currentQuestion.item}
-                  material={currentQuestion.item.materialContent}
+                  material={currentQuestion.materials[0]?.content}
                   index={currentQuestionIndex} total={questionEntries.length}
                   onAnswer={value => answerChoice(value, currentQuestion.item, true)}
                   onMove={moveQuestion} onSubmit={onSubmit}

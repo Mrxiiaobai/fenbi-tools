@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { createHash, randomUUID } from "crypto";
 import type { EditorQuestion, NoteAction } from "../shared/editorPractice";
 import { CommentImage, commentSyntax, OwnedLine, questionComments, trackCommentLines } from "./practiceComments";
+import { PracticeImagePreviews } from "./practiceImagePreviews";
 
 const command = "fenbiTools.editorPracticeAction";
 
@@ -13,6 +14,7 @@ interface Session {
   start: number;
   lines: OwnedLine[];
   images: CommentImage[];
+  previews: PracticeImagePreviews;
   token?: string;
   pending?: { offset: number; length: number; text: string; lines: string[] };
   saved?: { hash: string; sourceHash: string; lines: OwnedLine[] };
@@ -112,7 +114,8 @@ export class EditorPractice implements vscode.Disposable {
     const doc = editor.document;
     const line = doc.lineAt(editor.selection.active.line);
     const session: Session = { doc, note, syntax, indent: line.text.slice(0, line.firstNonWhitespaceCharacterIndex),
-      start: doc.offsetAt(line.range.start), lines: [], images: [] };
+      start: doc.offsetAt(line.range.start), lines: [], images: [],
+      previews: new PracticeImagePreviews(() => this.showImages()) };
     this.session = session;
     await this.render(session, note);
     if (this.session === session) editor.revealRange(line.range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
@@ -155,17 +158,20 @@ export class EditorPractice implements vscode.Disposable {
     const session = this.session;
     const byUrl = new Map<string, vscode.DecorationOptions[]>();
     if (session && !session.interrupted) {
-      for (const { url, label, lineIndex, column } of session.images) {
+      for (const { url, label, lineIndex, column, width, height } of session.images) {
         const start = session.lines[lineIndex].offset + column;
         // Workbench images require HTTPS. The open-original action keeps the source URL.
         const previewUrl = url.replace(/^http:/, "https:");
-        const markdownUrl = previewUrl.replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/\|/g, "%7C");
-        const options = byUrl.get(previewUrl) || [];
+        const displayUrl = session.previews.get(previewUrl, width, height)?.toString() ?? previewUrl;
+        const markdownUrl = displayUrl.replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/\|/g, "%7C");
+        const dimensions = Number.isSafeInteger(width) && width > 0 && Number.isSafeInteger(height) && height > 0
+          ? `|width=${width},height=${height}` : "";
+        const options = byUrl.get(displayUrl) || [];
         options.push({
           range: new vscode.Range(session.doc.positionAt(start), session.doc.positionAt(start + label.length)),
-          hoverMessage: new vscode.MarkdownString(`![${label}](<${markdownUrl}>)`),
+          hoverMessage: new vscode.MarkdownString(`![${label}](<${markdownUrl}${dimensions}>)`),
         });
-        byUrl.set(previewUrl, options);
+        byUrl.set(displayUrl, options);
       }
     }
     for (const [url, decoration] of this.imageDecorations) {
@@ -269,6 +275,7 @@ export class EditorPractice implements vscode.Disposable {
     this.showImages();
     this.changed.fire();
     this.notifyClosed(session.note.session);
+    await session.previews.dispose();
     let { doc, lines } = session;
     if (doc.isClosed) {
       // A tab may have been saved, discarded or externally replaced before VS Code releases it.

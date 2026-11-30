@@ -1,4 +1,10 @@
-export type NoteContent = Array<string | { image: string }>;
+export interface NoteImage {
+  image: string;
+  width?: number;
+  height?: number;
+}
+
+export type NoteContent = Array<string | NoteImage>;
 
 export interface EditorQuestion {
   session: string;

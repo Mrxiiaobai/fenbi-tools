@@ -1,4 +1,4 @@
-import type { EditorQuestion, NoteContent } from "../shared/editorPractice";
+import type { EditorQuestion, NoteContent, NoteImage } from "../shared/editorPractice";
 
 type Syntax = readonly [string, string];
 
@@ -22,7 +22,7 @@ export function commentSyntax(language: string): Syntax | undefined {
 }
 
 export function questionComments(note: EditorQuestion, syntax: Syntax, indent: string, eol: string) {
-  const urls: string[] = [];
+  const sources: NoteImage[] = [];
   const images: CommentImage[] = [];
   function text(parts: NoteContent) {
     return parts.map(part => {
@@ -30,7 +30,7 @@ export function questionComments(note: EditorQuestion, syntax: Syntax, indent: s
       try {
         const url = new URL(part.image, "https://tiku.fenbi.com");
         if (url.protocol === "https:" || url.protocol === "http:") {
-          urls.push(url.href);
+          sources.push({ ...part, image: url.href });
           return "\0\n";
         }
       } catch { /* Keep surrounding question text when an image URL is malformed. */ }
@@ -55,7 +55,8 @@ export function questionComments(note: EditorQuestion, syntax: Syntax, indent: s
       let result = first;
       for (const tail of following) {
         const label = `〔题图 ${images.length + 1}〕`;
-        images.push({ url: urls[images.length], label, lineIndex, column: result.length });
+        const { image: url, width, height } = sources[images.length];
+        images.push({ url, width, height, label, lineIndex, column: result.length });
         result += label + tail;
       }
       return result;
@@ -65,6 +66,8 @@ export function questionComments(note: EditorQuestion, syntax: Syntax, indent: s
 
 export interface CommentImage {
   url: string;
+  width?: number;
+  height?: number;
   label: string;
   lineIndex: number;
   column: number;
