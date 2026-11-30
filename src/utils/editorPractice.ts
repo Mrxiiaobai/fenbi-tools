@@ -227,7 +227,8 @@ export class EditorPractice implements vscode.Disposable {
       lens((session.note.selected.includes(index) ? "✓ " : "") + String.fromCharCode(65 + index), index));
     session.images.forEach((_, i) => result.push(lens(`题图 ${i + 1}`, `image-${i}`)));
     if (session.note.index > 0) result.push(lens("上一题", "previous"));
-    result.push(session.note.index + 1 < session.note.total ? lens("下一题", "next") : lens("交卷", "submit"));
+    if (session.note.index + 1 < session.note.total) result.push(lens("下一题", "next"));
+    result.push(lens("交卷", "submit"));
     result.push(lens("关闭答题", "close"));
     return result;
   }
