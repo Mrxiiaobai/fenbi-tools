@@ -9,45 +9,35 @@ import { Errors } from "./pages/Errors";
 import { ErrorsDetail } from "./pages/ErrorsDetail";
 import { Papers } from "./pages/Papers";
 import { Leaderboard } from "./pages/Leaderboard";
-import { SettingProvider } from "./components/hooks";
+import { SettingProvider, useSetting } from "./components/hooks";
 import { DisguiseProvider, useDisguise } from "./components/disguise";
 import { useSidebarAction } from "./hooks/useSidebarAction";
-import { getVscodeApi } from "./utils/vscodeApi";
 
 import "./style/index.less";
 import "./style/disguise.less";
 
 const DisguiseToggleListener: React.FC = () => {
-  const { startDisguise, enableDisguise } = useDisguise();
+  const { startDisguise } = useDisguise();
   useSidebarAction("toggleDisguise", startDisguise);
-
-  React.useEffect(() => {
-    const receive = (event: MessageEvent) => {
-      if (event.data?.action !== "showDisguise") return;
-      enableDisguise("vscode");
-    };
-
-    window.addEventListener("message", receive);
-    return () => window.removeEventListener("message", receive);
-  }, [enableDisguise]);
 
   return null;
 };
 
 const SidebarLeaveListener: React.FC = () => {
-  const { disguiseEnabled } = useDisguise();
+  const { disguiseEnabled, enableDisguise } = useDisguise();
+  const { setting } = useSetting();
 
   React.useEffect(() => {
-    if (disguiseEnabled) return;
+    if (disguiseEnabled || !setting.autoHideOnMouseLeave) return;
 
     const leave = () => {
       if (document.hidden) return;
-      getVscodeApi().postMessage({ command: "sidebarPointerLeave" });
+      enableDisguise("vscode");
     };
 
     document.documentElement.addEventListener("mouseleave", leave);
     return () => document.documentElement.removeEventListener("mouseleave", leave);
-  }, [disguiseEnabled]);
+  }, [disguiseEnabled, enableDisguise, setting.autoHideOnMouseLeave]);
 
   return null;
 };

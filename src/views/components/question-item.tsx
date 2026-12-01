@@ -240,7 +240,7 @@ export const QuestionItem = (props: TQuestionItemProps) => {
                       <span className="green">全站正确率：{Math.round(ratio)}%</span>
                     )}
                     {answerTime && <span className="green">答题用时：{answerTime}</span>}
-                    {wrongChoiceLabel && <span className="red">易错项：{wrongChoiceLabel}</span>}
+                    {wrongChoiceLabel && <span>易错项：{wrongChoiceLabel}</span>}
                   </p>
                   {ele.solution && (
                     <>

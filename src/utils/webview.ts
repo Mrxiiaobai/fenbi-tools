@@ -76,22 +76,6 @@ export class Webview {
       });
     }, 50);
   }
-
-  async switchToExplorerOrDisguise() {
-    const panel = this.getPanel();
-
-    try {
-      await vscode.commands.executeCommand("workbench.view.explorer");
-    } catch {
-      void panel.webview.postMessage({ action: "showDisguise" });
-      return;
-    }
-
-    setTimeout(() => {
-      if (!panel.visible) return;
-      void panel.webview.postMessage({ action: "showDisguise" });
-    }, 0);
-  }
 }
 
 export const webview = new Webview();

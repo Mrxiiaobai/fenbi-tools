@@ -118,6 +118,9 @@ interface ErrorPracticePostData {
   leaderboardSubmissionId?: string;
   completedAt?: string;
   totalTime?: number;
+  time?: number;
+  exerciseId?: number;
+  questionId?: number | string;
 }
 
 interface ErrorRemovePostData {
@@ -152,6 +155,9 @@ interface SubmitPostData {
   combineKey?: string;
   totalTime?: number;
   difficulty?: number;
+  time?: number;
+  exerciseId?: number;
+  questionId?: number | string;
 }
 
 interface JumpPostData {
@@ -171,6 +177,7 @@ interface UpdateSettingsPostData {
   color?: string;
   backgroundColor?: string;
   answerMode?: "all" | "single";
+  autoHideOnMouseLeave?: boolean;
   editorPracticeEnabled?: boolean;
   needLineThrough?: boolean;
   fontSize?: number;
@@ -268,11 +275,14 @@ const getExerciseReportSummary = (report: ExerciseReportResponse) => {
   const subReports = report.data?.subReports || [];
   const scoreReport = subReports.find((item) => item.type === 0);
   const courseReport = subReports.find((item) => item.type === 1);
+  const courseReports = courseReport?.courseReports || [];
   const totalTime = courseReport
-    ? (courseReport.courseReports || []).reduce(
-        (total, item) => total + (Number(item.courseStat?.elapseTime) || 0),
-        0,
-      )
+    ? courseReports.length
+      ? courseReports.reduce(
+          (total, item) => total + (Number(item.courseStat?.elapseTime) || 0),
+          0,
+        )
+      : undefined
     : undefined;
   const difficulty = Number(scoreReport?.difficulty);
 
@@ -642,6 +652,7 @@ const extractErrorMaterials = (
 
 export default class WebviewHandle {
   private pendingAnswers = new Map<string, Promise<void>>();
+  private pendingStudyTimes = new Map<string, Promise<void>>();
   private leaderboardResults = new Map<string, LeaderboardResult | null>();
   private leaderboardUploads = new Set<string>();
 
@@ -684,9 +695,6 @@ export default class WebviewHandle {
         }
         return;
       }
-      case "sidebarPointerLeave":
-        await webview.switchToExplorerOrDisguise();
-        return;
       case "getLeaderboard":
         await this.getLeaderboard((postData || {}) as { sort?: LeaderboardSort; page?: number; requestId?: string });
         return;
@@ -775,7 +783,7 @@ export default class WebviewHandle {
         );
         return;
       case "answer":
-        this.studyTime((postData || {}) as AnswerPostData);
+        this.enqueueStudyTime((postData || {}) as AnswerPostData);
         if (message.inc) {
           await this.inc((postData || {}) as AnswerPostData);
         }
@@ -1012,6 +1020,14 @@ export default class WebviewHandle {
   }
 
   async getErrorPracticeSolution(params: ErrorPracticePostData) {
+    this.enqueueStudyTime({
+      category: params.category,
+      exerciseId: params.exerciseId,
+      globalId: params.questionId,
+      time: params.time,
+    });
+    await this.waitForStudyTime();
+
     const { pagination, questionIds, solutions, materials } =
       await this.loadErrorPracticePage(params, false, true);
 
@@ -1327,7 +1343,7 @@ export default class WebviewHandle {
     });
   }
 
-  studyTime(params: AnswerPostData) {
+  async studyTime(params: AnswerPostData): Promise<void> {
     const exerciseId = Number(params.exerciseId || 0);
     const questionId = getAnswerQuestionId(params);
     if (!exerciseId && !questionId) return;
@@ -1335,14 +1351,48 @@ export default class WebviewHandle {
     const config = getCategoryRouteConfig(params.category);
     const answerTime = normalizeAnswerTime(params);
     const studyTimeMs = Math.max(0, answerTime * 1000);
-    void studyTime({
+    await studyTime({
       exerciseId,
       questionId,
       startTime: Date.now() - studyTimeMs,
       studyTime: studyTimeMs,
       subType: 1,
       tikuPrefix: config.tikuPrefix,
-    }).catch(() => undefined);
+    });
+  }
+
+  private getStudyTimeQueueKey(params: AnswerPostData) {
+    return params.combineKey || "__standalone__";
+  }
+
+  private enqueueStudyTime(params: AnswerPostData) {
+    if (params.time !== undefined && Number(params.time) <= 0) {
+      return Promise.resolve();
+    }
+
+    const key = this.getStudyTimeQueueKey(params);
+    const previous = this.pendingStudyTimes.get(key) || Promise.resolve();
+    const pending = previous
+      .catch(() => undefined)
+      .then(() => this.studyTime(params))
+      .catch(() => undefined);
+
+    this.pendingStudyTimes.set(key, pending);
+    void pending.then(() => {
+      if (this.pendingStudyTimes.get(key) === pending) {
+        this.pendingStudyTimes.delete(key);
+      }
+    });
+    return pending;
+  }
+
+  private async waitForStudyTime(key?: string) {
+    if (key) {
+      await this.pendingStudyTimes.get(key);
+      return;
+    }
+
+    await Promise.all(this.pendingStudyTimes.values());
   }
 
   async inc(params: AnswerPostData) {
@@ -1382,7 +1432,15 @@ export default class WebviewHandle {
     }
 
     const completedAt = new Date().toISOString();
+    this.enqueueStudyTime({
+      category,
+      combineKey: params.combineKey,
+      exerciseId: params.exerciseId,
+      globalId: params.questionId,
+      time: params.time,
+    });
     await this.pendingAnswers.get(params.combineKey);
+    await this.waitForStudyTime(params.combineKey);
     const submitRes = await submit(category, params.combineKey);
     if (submitRes.msg === "needPayment") {
       webview.postMessage({
@@ -1456,8 +1514,12 @@ export default class WebviewHandle {
 
     if (report) {
       const summary = getExerciseReportSummary(report);
-      solutionRes.totalTime = summary.totalTime;
-      solutionRes.difficulty = summary.difficulty;
+      if (summary.totalTime !== undefined) {
+        solutionRes.totalTime = summary.totalTime;
+      }
+      if (summary.difficulty !== undefined) {
+        solutionRes.difficulty = summary.difficulty;
+      }
     }
 
     return solutionRes;
@@ -1547,6 +1609,7 @@ export default class WebviewHandle {
       ["color", params.color],
       ["backgroundColor", params.backgroundColor],
       ["answerMode", params.answerMode],
+      ["autoHideOnMouseLeave", params.autoHideOnMouseLeave],
       ["editorPracticeEnabled", params.editorPracticeEnabled],
       ["needLineThrough", params.needLineThrough],
       ["fontSize", params.fontSize],

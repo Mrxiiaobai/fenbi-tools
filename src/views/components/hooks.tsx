@@ -11,6 +11,7 @@ const defaultSetting: TSetting = {
   backgroundColor: "#ffffff",
   categoryId: "xingce",
   answerMode: "all",
+  autoHideOnMouseLeave: false,
   editorPracticeEnabled: false,
   needLineThrough: false,
   fontSize: 12,

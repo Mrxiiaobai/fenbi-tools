@@ -43,6 +43,7 @@ export const Detail = () => {
   const [isFirst, setFirst] = React.useState(false);
   const [startTime, setStartTime] = React.useState(0);
   const answerTimerRef = React.useRef(Date.now());
+  const lastQuestionIdRef = React.useRef<number | string>();
   const pausedAtRef = React.useRef<number | null>(null);
   const studyTimer = useStudyTimer();
   const [isPaused, setIsPaused] = React.useState(false);
@@ -97,11 +98,9 @@ export const Detail = () => {
 
   const getAnswerTime = React.useCallback(() => {
     const now = Date.now();
-    const time = Math.max(
-      0,
-      Math.floor((now - answerTimerRef.current) / 1000),
-    );
-    answerTimerRef.current = now;
+    const elapsedMs = Math.max(0, now - answerTimerRef.current);
+    const time = Math.floor(elapsedMs / 1000);
+    if (time > 0) answerTimerRef.current += time * 1000;
     return time;
   }, []);
 
@@ -176,6 +175,7 @@ export const Detail = () => {
   };
 
   const answerChoice = (value: string | number, item: TQuestionItem, advance: boolean) => {
+    lastQuestionIdRef.current = item.globalId ?? item.id;
     if (page === 1) {
       const questionKey = String(item.globalId || item.id || "");
       setQuestionData((prev) => {
@@ -221,6 +221,7 @@ export const Detail = () => {
   };
 
   const onShenlunChange = (text: string, item: TQuestionItem | TSolutionItem) => {
+    lastQuestionIdRef.current = item.globalId ?? item.id;
     vscode.postMessage({
       command: "answer",
       inc: true,
@@ -238,6 +239,13 @@ export const Detail = () => {
 
   const submit = () => {
     setEditorSession(undefined);
+    const finalTime = getAnswerTime();
+    const finalQuestion =
+      lastQuestionIdRef.current ??
+      questionData?.questions?.[currentQuestionIndex]?.globalId ??
+      questionData?.questions?.[currentQuestionIndex]?.id ??
+      questionData?.questions?.[0]?.globalId ??
+      questionData?.questions?.[0]?.id;
     const totalTime = studyTimer.getElapsedSeconds();
     studyTimer.destroy();
     pausedAtRef.current = null;
@@ -250,6 +258,9 @@ export const Detail = () => {
         combineKey: combineKey,
         category: setting.categoryId,
         totalTime,
+        time: finalTime,
+        exerciseId: questionData?.exerciseId,
+        questionId: finalQuestion,
         difficulty: questionData?.difficulty,
       },
     });
@@ -345,12 +356,17 @@ export const Detail = () => {
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [singleQuestion, currentQuestionIndex, page]);
 
+  React.useLayoutEffect(() => {
+    if (page === 2) window.scrollTo(0, 0);
+  }, [page]);
+
   useVscodeMessage((message) => {
     if (["getQuestion", "solution", "message"].includes(message.command)) setLoading(false);
 
     if (message.command === "getQuestion") {
       const data = message.data as TQuestionData;
       setEditorSession(undefined);
+      lastQuestionIdRef.current = undefined;
       setQuestionData(data);
       setCombineKey(data.combineKey || "");
       setCurrentQuestionIndex(0);

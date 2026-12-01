@@ -422,17 +422,8 @@ const projectTree: TreeNode[] = [
   { name: "LICENSE", type: "file" },
 ];
 
-const fileIconColor = (name: string): string => {
-  if (name.endsWith(".tsx")) return "#519aba";
-  if (name.endsWith(".ts")) return "#519aba";
-  if (name.endsWith(".css") || name.endsWith(".less")) return "#519aba";
-  if (name.endsWith(".json")) return "#cbcb41";
-  if (name.endsWith(".md")) return "#519aba";
-  if (name.endsWith(".html")) return "#e34c26";
-  if (name.endsWith(".svg")) return "#ffb13b";
-  if (name.endsWith(".yml") || name.endsWith(".yaml")) return "#519aba";
-  if (name.startsWith(".env")) return "#e37900";
-  return "#999";
+const fileIconColor = (_name: string): string => {
+  return "#ffffff";
 };
 
 const ChevronIcon: React.FC<{ open: boolean }> = ({ open }) => (
@@ -451,9 +442,9 @@ const ChevronIcon: React.FC<{ open: boolean }> = ({ open }) => (
 const FolderIcon: React.FC<{ open: boolean }> = ({ open }) => (
   <svg width="14" height="14" viewBox="0 0 16 16" className="disguise-tree-folder-icon">
     {open ? (
-      <path d="M1 4 L1 13 L15 13 L15 5 L7 5 L5 3 L1 3 Z M1 6 L15 6" fill="#dcb67a" stroke="#b5895a" strokeWidth="0.5" />
+      <path d="M1 4 L1 13 L15 13 L15 5 L7 5 L5 3 L1 3 Z M1 6 L15 6" fill="#ffffff" stroke="#ffffff" strokeWidth="0.5" />
     ) : (
-      <path d="M1 4 L1 13 L15 13 L15 5 L7 5 L5 3 L1 3 Z" fill="#dcb67a" stroke="#b5895a" strokeWidth="0.5" />
+      <path d="M1 4 L1 13 L15 13 L15 5 L7 5 L5 3 L1 3 Z" fill="#ffffff" stroke="#ffffff" strokeWidth="0.5" />
     )}
   </svg>
 );
@@ -491,12 +482,8 @@ const FileIcon: React.FC<{ name: string }> = ({ name }) => {
   );
 };
 
-const statusColor = (status: TreeNode["status"]) => {
-  if (status === "M") return "#e2c08d";
-  if (status === "U") return "#73c991";
-  if (status === "A") return "#73c991";
-  if (status === "D") return "#f48771";
-  return "#888";
+const statusColor = (_status: TreeNode["status"]) => {
+  return "#ffffff";
 };
 
 interface TreeContextValue {

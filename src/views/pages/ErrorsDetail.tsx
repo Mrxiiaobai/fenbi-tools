@@ -66,6 +66,8 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
   >([]);
   const [currentQuestionIndex, setCurrentQuestionIndex] = React.useState(0);
   const answerTimerRef = React.useRef(Date.now());
+  const lastQuestionIdRef = React.useRef<number | string>();
+  const pageLoadPausedTimerRef = React.useRef(false);
   const pausedAtRef = React.useRef<number | null>(null);
   const studyTimer = useStudyTimer();
   const [isPaused, setIsPaused] = React.useState(false);
@@ -93,12 +95,38 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
         return;
       }
 
+      if (studyTimer.isRunning) {
+        studyTimer.pause();
+        pageLoadPausedTimerRef.current = true;
+      }
       setLoading(true);
       setViewMode("question");
       setQuestionData(undefined);
       setSolutionData(undefined);
       setCurrentPage(page);
       setCurrentQuestionIndex(0);
+
+      const questionId =
+        lastQuestionIdRef.current ??
+        questionData?.questions?.[currentQuestionIndex]?.globalId ??
+        questionData?.questions?.[currentQuestionIndex]?.id;
+      const elapsedMs = questionData
+        ? Math.max(0, Date.now() - answerTimerRef.current)
+        : 0;
+      const time = Math.floor(elapsedMs / 1000);
+      if (questionId != null && time > 0) {
+        answerTimerRef.current += time * 1000;
+        vscode.postMessage({
+          command: "answer",
+          postData: {
+            category,
+            exerciseId: questionData?.exerciseId,
+            globalId: questionId,
+            time,
+          },
+        });
+      }
+
       vscode.postMessage({
         command: collection ? "getCollectionPracticeQuestion" : "getErrorPracticeQuestion",
         postData: {
@@ -111,7 +139,7 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
         },
       });
     },
-    [category, categoryId, collection, errorPageSize, fallbackQuestionIds, modal, total],
+    [category, categoryId, collection, currentQuestionIndex, errorPageSize, fallbackQuestionIds, modal, questionData, studyTimer.isRunning, studyTimer.pause, total],
   );
 
   React.useEffect(() => {
@@ -144,17 +172,16 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
 
   const getAnswerTime = React.useCallback(() => {
     const now = Date.now();
-    const time = Math.max(
-      0,
-      Math.floor((now - answerTimerRef.current) / 1000),
-    );
-    answerTimerRef.current = now;
+    const elapsedMs = Math.max(0, now - answerTimerRef.current);
+    const time = Math.floor(elapsedMs / 1000);
+    if (time > 0) answerTimerRef.current += time * 1000;
     return time;
   }, []);
 
   const onAnswerChange = (event: RadioChangeEvent, item: TQuestionItem) => {
     if (viewMode !== "question") return;
 
+    lastQuestionIdRef.current = item.globalId ?? item.id;
     const time = getAnswerTime();
 
     setQuestionData((prev) => {
@@ -201,8 +228,26 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
     modal.confirm({
       title: "确认提交",
       onOk: () => {
+        const finalTime = getAnswerTime();
+        const finalQuestion =
+          lastQuestionIdRef.current ??
+          questionData?.questions?.[currentQuestionIndex]?.globalId ??
+          questionData?.questions?.[currentQuestionIndex]?.id ??
+          questionData?.questions?.[0]?.globalId ??
+          questionData?.questions?.[0]?.id;
         const totalTime = studyTimer.getElapsedSeconds();
         if (collection) {
+          if (finalQuestion != null && finalTime > 0) {
+            vscode.postMessage({
+              command: "answer",
+              postData: {
+                category,
+                exerciseId: questionData?.exerciseId,
+                globalId: finalQuestion,
+                time: finalTime,
+              },
+            });
+          }
           if (questionData?.solutions) {
             showSolution({
               ...questionData,
@@ -228,6 +273,9 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
             leaderboardSubmissionId: questionData?.leaderboardSubmissionId,
             completedAt: new Date().toISOString(),
             totalTime,
+            time: finalTime,
+            exerciseId: questionData?.exerciseId,
+            questionId: finalQuestion,
           },
         });
       },
@@ -239,6 +287,10 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
     if ([questionCommand, "message"].includes(message.command) || (!collection && message.command === "errorPracticeSolution")) setLoading(false);
 
     if (message.command === "message") {
+      if (pageLoadPausedTimerRef.current) {
+        pageLoadPausedTimerRef.current = false;
+        studyTimer.resume();
+      }
       if (modalIs) return;
       modal.error({
         title: "提示",
@@ -258,10 +310,16 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
       setViewMode("question");
       setCurrentQuestionIds(pagination.questionIds || []);
       setCurrentQuestionIndex(0);
+      lastQuestionIdRef.current = undefined;
       setTotal(Number(pagination.total) || data.questionCount || 0);
       setCurrentPage(Number(pagination.page) || currentPage);
       answerTimerRef.current = Date.now();
-      studyTimer.start();
+      if (pageLoadPausedTimerRef.current) {
+        pageLoadPausedTimerRef.current = false;
+        studyTimer.resume();
+      } else {
+        studyTimer.start();
+      }
     }
 
     if (!collection && message.command === "errorPracticeSolution") showSolution(message.data as TSolutionData);
@@ -355,6 +413,10 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
     if (viewMode !== "question" || !singleQuestion) return;
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [singleQuestion, currentQuestionIndex, viewMode]);
+
+  React.useLayoutEffect(() => {
+    if (viewMode === "solution") window.scrollTo(0, 0);
+  }, [viewMode]);
 
   const displayGroups =
     viewMode === "question" && singleQuestion
@@ -450,6 +512,7 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
                   <ShenlunItem
                     key={group.key}
                     onChange={(text, item) => {
+                      lastQuestionIdRef.current = item.globalId ?? item.id;
                       vscode.postMessage({
                         command: "answer",
                         inc: true,

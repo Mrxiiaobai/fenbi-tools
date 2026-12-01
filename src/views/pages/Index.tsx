@@ -169,6 +169,18 @@ const SettingsPanel = ({
       </div>
 
       <div>
+        <span style={settingLabelStyle}>鼠标移出时自动开启智能伪装</span>
+        <Switch
+          size="small"
+          aria-label="鼠标移出时自动开启智能伪装"
+          checked={Boolean(settingsDraft.autoHideOnMouseLeave)}
+          onChange={(checked) =>
+            updateSettingsDraft("autoHideOnMouseLeave", checked)
+          }
+        />
+      </div>
+
+      <div>
         <span style={settingLabelStyle}>选项排除线</span>
         <Switch
           size="small"
@@ -418,6 +430,7 @@ export const Home = () => {
       color: setting.color || "#ffffff",
       backgroundColor: setting.backgroundColor || "#21222b",
       answerMode: setting.answerMode === "single" ? "single" : "all",
+      autoHideOnMouseLeave: Boolean(setting.autoHideOnMouseLeave),
       editorPracticeEnabled: Boolean(setting.editorPracticeEnabled),
       needLineThrough: Boolean(setting.needLineThrough),
       fontSize: Number(setting.fontSize) || 12,
@@ -448,6 +461,7 @@ export const Home = () => {
         color: settingsDraft.color || "#ffffff",
         backgroundColor: settingsDraft.backgroundColor || "#21222b",
         answerMode: settingsDraft.answerMode === "single" ? "single" : "all",
+        autoHideOnMouseLeave: Boolean(settingsDraft.autoHideOnMouseLeave),
         editorPracticeEnabled: Boolean(settingsDraft.editorPracticeEnabled),
         needLineThrough: Boolean(settingsDraft.needLineThrough),
         fontSize: Number(settingsDraft.fontSize) || 12,

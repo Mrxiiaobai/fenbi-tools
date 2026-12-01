@@ -5,6 +5,7 @@ export interface FenbiSetting {
   backgroundColor?: string;
   categoryId?: string;
   answerMode?: "all" | "single";
+  autoHideOnMouseLeave?: boolean;
   editorPracticeEnabled?: boolean;
   needLineThrough?: boolean;
   fontSize?: number;
