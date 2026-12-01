@@ -16,7 +16,7 @@ interface Session {
   images: CommentImage[];
   previews: PracticeImagePreviews;
   token?: string;
-  pending?: { offset: number; length: number; text: string; lines: string[] };
+  pending?: { offset: number; length: number; text: string; lines: OwnedLine[] };
   saved?: { hash: string; sourceHash: string; lines: OwnedLine[] };
   interrupted?: boolean;
 }
@@ -39,6 +39,20 @@ export class EditorPractice implements vscode.Disposable {
       vscode.languages.registerCodeLensProvider("*", {
         onDidChangeCodeLenses: this.changed.event,
         provideCodeLenses: doc => this.lenses(doc),
+      }),
+      vscode.languages.registerHoverProvider("*", {
+        provideHover: (doc, position) => {
+          const actions = this.lenses(doc);
+          const range = actions[0]?.range;
+          if (!range?.contains(position)) return;
+          const menu = new vscode.MarkdownString();
+          menu.isTrusted = { enabledCommands: [command] };
+          menu.appendMarkdown(actions.map(({ command: action }) => {
+            const args = encodeURIComponent(JSON.stringify(action.arguments));
+            return `[${action.title}](command:${command}?${args})`;
+          }).join("　"));
+          return new vscode.Hover(menu, range);
+        },
       }),
       vscode.commands.registerCommand(command, (token, action) => this.act(token, action)),
       vscode.window.onDidChangeVisibleTextEditors(editors => this.showImages(editors)),
@@ -103,10 +117,8 @@ export class EditorPractice implements vscode.Disposable {
   private async open(note: EditorQuestion, editor?: vscode.TextEditor) {
     await this.close(this.session);
     const syntax = editor && commentSyntax(editor.document.languageId);
-    if (!editor || !syntax || !vscode.workspace.getConfiguration("editor", editor.document).get("codeLens", true)) {
-      const message = !editor ? "请先打开代码文件。" : !syntax
-        ? "当前文件类型没有可用的注释格式，请打开支持注释的代码文件。"
-        : "请在 VS Code 设置中开启 Editor: Code Lens，以显示注释下方的答题按钮。";
+    if (!editor || !syntax) {
+      const message = !editor ? "请先打开代码文件。" : "当前文件类型没有可用的注释格式，请打开支持注释的代码文件。";
       void vscode.window.showInformationMessage(message);
       this.notifyClosed(note.session);
       return;
@@ -137,14 +149,22 @@ export class EditorPractice implements vscode.Disposable {
     if (old !== text) {
       const edit = new vscode.WorkspaceEdit();
       edit.replace(doc.uri, range, text);
-      session.pending = { offset: start, length: old.length, text, lines };
+      let offset = start;
+      const ownedLines = lines.map(text => {
+        const line = { offset, text };
+        offset += text.length;
+        return line;
+      });
+      const pendingEdit = { offset: start, length: old.length, text, lines: ownedLines };
+      session.pending = pendingEdit;
       try {
         if (!await vscode.workspace.applyEdit(edit)) throw new Error("无法修改当前文件，请检查它是否可写。");
+        // The edit acknowledgement and document event can arrive in either order.
+        if (session.pending === pendingEdit) session.lines = ownedLines;
       } catch (error) {
+        session.pending = undefined;
         await this.close(session);
         throw error;
-      } finally {
-        session.pending = undefined;
       }
     }
     session.note = note;
@@ -205,13 +225,9 @@ export class EditorPractice implements vscode.Disposable {
         c.rangeOffset + c.rangeLength <= pending.offset + pending.length) &&
         event.document.getText(new vscode.Range(event.document.positionAt(pending.offset),
           event.document.positionAt(pending.offset + pending.text.length))) === pending.text) {
-      let offset = pending.offset;
-      session.lines = pending.lines.map(text => {
-        const line = { offset, text };
-        offset += text.length;
-        return line;
-      });
+      session.lines = pending.lines;
       session.pending = undefined;
+      this.changed.fire();
       return;
     }
     const count = session.lines.length;
@@ -230,8 +246,7 @@ export class EditorPractice implements vscode.Disposable {
     const session = this.session;
     if (!session || session.doc !== doc || !session.lines.length || session.interrupted) return [];
     const last = session.lines[session.lines.length - 1];
-    const position = doc.positionAt(last.offset + last.text.length);
-    const range = new vscode.Range(position, position);
+    const range = doc.lineAt(doc.positionAt(last.offset).line).range;
     const lens = (title: string, action: NoteAction | `image-${number}`) =>
       new vscode.CodeLens(range, { title, command, arguments: [session.token, action] });
     const result = session.note.options.map((_, index) =>
@@ -257,8 +272,7 @@ export class EditorPractice implements vscode.Disposable {
         .update("editorPracticeEnabled", false, vscode.ConfigurationTarget.Global);
       await this.close(session);
     });
-    if (action === "submit") this.view.show(false);
-    else session.token = undefined;
+    session.token = undefined;
     const delivered = await this.view.webview.postMessage({
       command: "editorPracticeAction", data: { session: session.note.session, index: session.note.index, action },
     });

@@ -236,28 +236,27 @@ export const Detail = () => {
     });
   };
 
-  const onSubmit = () => {
-    modal.confirm({
-      title: "确认提交",
-      onOk: () => {
-        setEditorSession(undefined);
-        const totalTime = studyTimer.getElapsedSeconds();
-        studyTimer.destroy();
-        pausedAtRef.current = null;
-        setIsPaused(false);
-        setLoading(true);
-        vscode.postMessage({
-          command: "submit",
-          postData: {
-            startTime: startTime,
-            combineKey: combineKey,
-            category: setting.categoryId,
-            totalTime,
-            difficulty: questionData?.difficulty,
-          },
-        });
+  const submit = () => {
+    setEditorSession(undefined);
+    const totalTime = studyTimer.getElapsedSeconds();
+    studyTimer.destroy();
+    pausedAtRef.current = null;
+    setIsPaused(false);
+    setLoading(true);
+    vscode.postMessage({
+      command: "submit",
+      postData: {
+        startTime: startTime,
+        combineKey: combineKey,
+        category: setting.categoryId,
+        totalTime,
+        difficulty: questionData?.difficulty,
       },
     });
+  };
+
+  const onSubmit = () => {
+    modal.confirm({ title: "确认提交", onOk: submit });
   };
 
   const questions = groupByMaterialIndexesTo2DArray(
@@ -431,7 +430,7 @@ export const Detail = () => {
                   material={currentQuestion.materials[0]?.content}
                   index={currentQuestionIndex} total={questionEntries.length}
                   onAnswer={value => answerChoice(value, currentQuestion.item, true)}
-                  onMove={moveQuestion} onSubmit={onSubmit}
+                  onMove={moveQuestion} onSubmit={submit}
                 />
               )}
             </div>

@@ -42,6 +42,7 @@ export function questionComments(note: EditorQuestion, syntax: Syntax, indent: s
     `${note.index + 1} / ${note.total} · ${note.multiple ? "多选" : "单选"}`,
     text(note.material), text(note.stem),
     ...note.options.map((parts, i) => `${String.fromCharCode(65 + i)}. ${text(parts)}`),
+    "答题操作（悬停可选）",
   ];
   const lines = paragraphs.flatMap(paragraph => paragraph.split(/\r\n?|\n|\u2028|\u2029/))
     .filter(line => line.trim())

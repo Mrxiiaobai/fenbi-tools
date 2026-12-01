@@ -1,4 +1,5 @@
 import * as React from "react";
+import { SwapOutlined } from "@ant-design/icons";
 import { getObjectiveResultStats } from "../../shared/resultStats";
 import { LeaderboardResultStatus } from "../components/leaderboard-result";
 import "../style/leaderboard.less";
@@ -14,9 +15,11 @@ import {
 } from "../types";
 import { QuestionItem } from "../components/question-item";
 import { QuestionCollections } from "../components/question-collection";
+import { ShenlunItem } from "../components/shenlun-item";
 import CanvasDrawing from "../components/canvas-drawing";
 import { getVscodeApi } from "../utils/vscodeApi";
-import { SELECTENUM } from "../utils/constant";
+import { isEssayCategory, SELECTENUM } from "../utils/constant";
+import { useSetting } from "../components/hooks";
 import { useVscodeMessage } from "../hooks/useVscodeMessage";
 import { formatStudyTime, useStudyTimer } from "../hooks/useStudyTimer";
 
@@ -61,6 +64,7 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
   const [currentQuestionIds, setCurrentQuestionIds] = React.useState<
     Array<number | string>
   >([]);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = React.useState(0);
   const answerTimerRef = React.useRef(Date.now());
   const pausedAtRef = React.useRef<number | null>(null);
   const studyTimer = useStudyTimer();
@@ -77,6 +81,9 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
     title = collection ? "我的收藏" : "我的错题",
   } = (location.state || {}) as ErrorsDetailLocationState;
   const [total, setTotal] = React.useState(errorTotal);
+  const { setting, setSetting } = useSetting();
+  const canUseSingleQuestionMode = !isEssayCategory(category);
+  const singleQuestion = canUseSingleQuestionMode && setting.answerMode === "single";
 
   const loadPage = React.useCallback(
     (page: number) => {
@@ -91,6 +98,7 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
       setQuestionData(undefined);
       setSolutionData(undefined);
       setCurrentPage(page);
+      setCurrentQuestionIndex(0);
       vscode.postMessage({
         command: collection ? "getCollectionPracticeQuestion" : "getErrorPracticeQuestion",
         postData: {
@@ -181,6 +189,12 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
         time,
       },
     });
+
+    if (singleQuestion) {
+      setCurrentQuestionIndex((current) =>
+        Math.min(current + 1, Math.max(questionEntries.length - 1, 0)),
+      );
+    }
   };
 
   const onSubmit = () => {
@@ -243,6 +257,7 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
       setSolutionData(undefined);
       setViewMode("question");
       setCurrentQuestionIds(pagination.questionIds || []);
+      setCurrentQuestionIndex(0);
       setTotal(Number(pagination.total) || data.questionCount || 0);
       setCurrentPage(Number(pagination.page) || currentPage);
       answerTimerRef.current = Date.now();
@@ -299,6 +314,74 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
   );
   const list = viewMode === "question" ? questions : solutions;
 
+  const questionEntries = canUseSingleQuestionMode
+    ? questions.flatMap((group) =>
+        group.map((item) => {
+          const materialIndex = item.materialIndexes?.[0];
+          const material = item.materialContent
+            ? { content: item.materialContent }
+            : typeof materialIndex === "number"
+              ? questionData?.materials?.[materialIndex]
+              : undefined;
+          return {
+            item,
+            materials: material?.content ? [material] : [],
+          };
+        }),
+      )
+    : [];
+  const currentQuestion = questionEntries[currentQuestionIndex];
+
+  const toggleAnswerMode = () => {
+    const nextMode = singleQuestion ? "all" : "single";
+    if (nextMode === "single") setCurrentQuestionIndex(0);
+    setSetting((prev) => ({ ...prev, answerMode: nextMode }));
+    vscode.postMessage({
+      command: "updateSettings",
+      postData: { answerMode: nextMode },
+    });
+  };
+
+  const moveQuestion = (offset: number) => {
+    setCurrentQuestionIndex((current) =>
+      Math.min(
+        Math.max(current + offset, 0),
+        Math.max(questionEntries.length - 1, 0),
+      ),
+    );
+  };
+
+  React.useEffect(() => {
+    if (viewMode !== "question" || !singleQuestion) return;
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }, [singleQuestion, currentQuestionIndex, viewMode]);
+
+  const displayGroups =
+    viewMode === "question" && singleQuestion
+      ? currentQuestion
+        ? [
+            {
+              items: [currentQuestion.item],
+              materials: currentQuestion.materials,
+              questionNumberOffset:
+                (currentPage - 1) * errorPageSize + currentQuestionIndex,
+              index: 0,
+              key: `single-${currentQuestionIndex}`,
+            },
+          ]
+        : []
+      : list.map((items, index) => ({
+          items,
+          materials: isEssayCategory(category)
+            ? viewMode === "question"
+              ? questionData?.materials || []
+              : solutionData?.materials || []
+            : buildGroupMaterials(items),
+          questionNumberOffset: (currentPage - 1) * errorPageSize,
+          index,
+          key: `${viewMode}-${currentPage}-${index}`,
+        }));
+
   return (
     <div className="detail_page">
       <Spin tip="loading..." spinning={loading}>
@@ -330,6 +413,18 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
           </div>
 
           <div>{title}</div>
+          {viewMode === "question" && canUseSingleQuestionMode && (
+            <div className="answer-mode-row">
+              <Button
+                icon={<SwapOutlined aria-hidden="true" />}
+                title={singleQuestion ? "切换为整页答题" : "切换为逐题答题"}
+                onClick={toggleAnswerMode}
+                disabled={loading || isPaused || !questionEntries.length}
+              >
+                答题模式：{singleQuestion ? "逐题答题" : "整页答题"}
+              </Button>
+            </div>
+          )}
           {viewMode === "solution" && (
             <div className="answer-summary">
               答对题目数：{solutionData?.correctCount} /{" "}
@@ -349,22 +444,74 @@ export const ErrorsDetail = ({ collection = false }: { collection?: boolean }) =
           <div style={{ height: "10px" }}></div>
 
           <QuestionCollections category={category} profileIds={collection}>
-            {list.map((item, index) => {
-              const groupMaterials = buildGroupMaterials(item);
+            {displayGroups.map((group) => {
+              if (isEssayCategory(category)) {
+                return (
+                  <ShenlunItem
+                    key={group.key}
+                    onChange={(text, item) => {
+                      vscode.postMessage({
+                        command: "answer",
+                        inc: true,
+                        postData: {
+                          ...item,
+                          category,
+                          combineKey: questionData?.combineKey,
+                          exerciseId: questionData?.exerciseId,
+                          answer: text,
+                          time: getAnswerTime(),
+                        },
+                      });
+                    }}
+                    data={group.items}
+                    index={group.index}
+                    materials={group.materials}
+                    disabled={isPaused}
+                  />
+                );
+              }
+
               return (
                 <QuestionItem
                   showSolution={viewMode === "solution"}
-                  key={`${viewMode}-${currentPage}-${index}`}
+                  key={group.key}
                   onChange={onAnswerChange}
-                  data={item}
-                  index={index}
-                  materials={groupMaterials}
+                  controlled={viewMode === "question"}
+                  data={group.items}
+                  index={group.index}
+                  materials={group.materials}
                   disabled={isPaused}
-                  questionNumberOffset={(currentPage - 1) * errorPageSize}
+                  questionNumberOffset={group.questionNumberOffset}
                 />
               );
             })}
           </QuestionCollections>
+
+          {viewMode === "question" &&
+            singleQuestion &&
+            questionEntries.length > 0 && (
+              <div className="single-question-navigation">
+                <Button
+                  onClick={() => moveQuestion(-1)}
+                  disabled={loading || isPaused || currentQuestionIndex === 0}
+                >
+                  上一题
+                </Button>
+                <span>
+                  {currentQuestionIndex + 1} / {questionEntries.length}
+                </span>
+                <Button
+                  onClick={() => moveQuestion(1)}
+                  disabled={
+                    loading ||
+                    isPaused ||
+                    currentQuestionIndex >= questionEntries.length - 1
+                  }
+                >
+                  下一题
+                </Button>
+              </div>
+            )}
 
           {viewMode === "question" && (
             <Button

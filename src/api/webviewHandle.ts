@@ -684,6 +684,9 @@ export default class WebviewHandle {
         }
         return;
       }
+      case "sidebarPointerLeave":
+        await webview.switchToExplorerOrDisguise();
+        return;
       case "getLeaderboard":
         await this.getLeaderboard((postData || {}) as { sort?: LeaderboardSort; page?: number; requestId?: string });
         return;
