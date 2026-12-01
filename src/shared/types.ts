@@ -1,3 +1,5 @@
+import type { ExerciseComments, QuestionDiscussionTarget } from "./discussion";
+
 export type RequestMethod = "POST" | "GET" | "FORM" | "PUT" | "DELETE";
 
 export interface FenbiSetting {
@@ -38,6 +40,7 @@ export interface StaticUrlData {
 }
 
 export interface ExerciseData {
+  comment?: ExerciseComments;
   staticUrl?: StaticUrlData;
   switchVO?: { flags?: string[]; requestKey?: string };
   userAnswers?: UserAnswers;
@@ -176,6 +179,7 @@ export interface QuestionMeta {
 }
 
 export interface SolutionItem extends QuestionItem {
+  discussion?: QuestionDiscussionTarget;
   meta?: QuestionMeta;
   solution?: string;
   keypoints?: SolutionKeypoint[];

@@ -3,6 +3,7 @@ import { Button, Input } from "antd";
 import { TMaterials, TQuestionItem, TSolutionItem } from "../types";
 import { radioMap } from "../utils/constant";
 import { QuestionCollectionButton } from "./question-collection";
+import { QuestionDiscussion } from "./question-discussion";
 
 type ShenlunRenderItem = TQuestionItem | TSolutionItem;
 
@@ -107,6 +108,7 @@ export const ShenlunItem = (props: TShenlunItemProps) => {
                     ))}
                   </div>
                 )}
+                {ele.discussion && <QuestionDiscussion key={ele.discussion.targetId} target={ele.discussion} />}
               </div>
             )}
           </div>

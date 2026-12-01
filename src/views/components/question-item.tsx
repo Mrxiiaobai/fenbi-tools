@@ -4,6 +4,7 @@ import { TMaterials, TQuestionItem, TSolutionItem } from "../types";
 import { radioMap } from "../utils/constant";
 import { setImg } from "../utils/setImg";
 import { QuestionCollectionButton } from "./question-collection";
+import { QuestionDiscussion } from "./question-discussion";
 import { useSetting } from "../components/hooks";
 import { normalizeChoice, parseChoiceIndexes } from "../../shared/answerChoice";
 
@@ -263,6 +264,7 @@ export const QuestionItem = (props: TQuestionItemProps) => {
                       ))}
                     </div>
                   )}
+                  {ele.discussion && <QuestionDiscussion key={ele.discussion.targetId} target={ele.discussion} />}
                 </div>
               )}
             </div>

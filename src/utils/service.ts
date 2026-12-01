@@ -36,7 +36,7 @@ import {
 import ajax from "./request";
 
 const WEB_API_QUERY = "app=web&kav=100&av=121&hav=100&version=3.0.0.0";
-const CURRENT_WEB_API_QUERY = "app=web&kav=125&av=127&hav=125&version=3.0.0.0";
+export const CURRENT_WEB_API_QUERY = "app=web&kav=125&av=127&hav=125&version=3.0.0.0";
 const SYDWMS_API_QUERY = "kav=100&av=100&hav=100&app=web";
 
 const collectionUrl = (action: string, params: Record<string, string>) =>

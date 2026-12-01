@@ -2,6 +2,35 @@
   border: 1px dashed var(--card-border-color);
 }
 
+.question-discussion {
+  margin: 8px 0 0;
+
+  summary { cursor: pointer; font-weight: 600; }
+  article {
+    margin: 0 8px;
+    padding: 8px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+  }
+  img { max-width: 100%; max-height: 180px; object-fit: contain; }
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    font: inherit;
+    resize: vertical;
+
+    &::placeholder { color: rgba(255, 255, 255, 0.45) !important; }
+  }
+  [role="alert"] { display: block; margin: 4px 0; }
+
+  .discussion-panel { padding-top: 8px; overflow-wrap: anywhere; }
+  .discussion-panel > form { margin: 0 8px; }
+  .discussion-list { margin-top: 8px; }
+  .discussion-replies { margin-left: 12px; }
+  .discussion-text { white-space: pre-wrap; }
+  .discussion-byline, .discussion-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .discussion-byline time { opacity: 0.75; }
+}
+
 .solution-answer-stats {
   display: flex;
   flex-wrap: wrap;

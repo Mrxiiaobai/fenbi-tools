@@ -1,6 +1,8 @@
 /* eslint-disable no-console */
 import * as vscode from "vscode";
 import { randomUUID } from "crypto";
+import type { DiscussionListRequest, DiscussionPostRequest } from "../shared/discussion";
+import { attachDiscussions, getDiscussionPage, postDiscussion } from "../utils/discussion";
 import { getObjectiveResultStats } from "../shared/resultStats";
 import { fetchLeaderboard, hashLeaderboardId, uploadLeaderboardResult } from "../utils/leaderboard";
 import {
@@ -676,6 +678,19 @@ export default class WebviewHandle {
     const { postData, command = "" } = message || {};
 
     switch (command) {
+      case "getDiscussionPage":
+      case "postDiscussion": {
+        const { requestId } = postData as { requestId: string };
+        try {
+          const page = command === "getDiscussionPage"
+            ? await getDiscussionPage(postData as DiscussionListRequest)
+            : await postDiscussion(postData as DiscussionPostRequest);
+          webview.postMessage({ command: "discussionResult", data: { requestId, page } });
+        } catch (error) {
+          webview.postMessage({ command: "discussionResult", data: { requestId, error: getErrorMessage(error) } });
+        }
+        return;
+      }
       case "setQuestionCollection": {
         const params = postData as SetQuestionCollection;
         try {
@@ -1502,6 +1517,7 @@ export default class WebviewHandle {
       getExerciseQuestionMeta(category, res.data?.switchVO?.requestKey).catch(() => undefined),
     ]);
     applyCollectionStates(solutionRes.solutions, collectionStates);
+    attachDiscussions(solutionRes.solutions || [], res.data?.comment, category, combineKey);
 
     attachUserAnswers(solutionRes.solutions, res.data?.userAnswers);
     if (metaByGlobalId) {
