@@ -9,6 +9,7 @@ import {
 } from "../types";
 import { QuestionItem } from "../components/question-item";
 import { QuestionCollections } from "../components/question-collection";
+import CanvasDrawing from "../components/canvas-drawing";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useSetting } from "../components/hooks";
 
@@ -195,6 +196,8 @@ export const Answer = () => {
               );
             })}
           </QuestionCollections>
+
+          <CanvasDrawing shortcutsEnabled={!loading} />
         </div>
       </Spin>
 
